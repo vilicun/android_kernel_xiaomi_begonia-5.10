@@ -54,6 +54,7 @@ static struct ufs_dev_fix ufs_mtk_dev_fixups[] = {
 
 static const struct of_device_id ufs_mtk_of_match[] = {
 	{ .compatible = "mediatek,mt8183-ufshci" },
+	{ .compatible = "mediatek,ufshci" },
 	{},
 };
 
@@ -1202,7 +1203,9 @@ static int ufs_mtk_probe(struct platform_device *pdev)
 
 skip_reset:
 	/* perform generic probe */
+	pr_info("DBGUFS probe enter\n");
 	err = ufshcd_pltfrm_init(pdev, &ufs_hba_mtk_vops);
+	pr_info("DBGUFS probe ret %d\n", err);
 
 out:
 	if (err)

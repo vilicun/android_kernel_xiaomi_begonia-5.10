@@ -241,6 +241,8 @@ void check_panic_on_warn(const char *origin)
  *
  *	This function never returns.
  */
+void dbg_text(const char *);
+void dbg_flush(void);
 void panic(const char *fmt, ...)
 {
 	static char buf[1024];
@@ -299,6 +301,7 @@ void panic(const char *fmt, ...)
 	if (len && buf[len - 1] == '\n')
 		buf[len - 1] = '\0';
 
+	dbg_text(buf);
 	pr_emerg("Kernel panic - not syncing: %s\n", buf);
 #ifdef CONFIG_DEBUG_BUGVERBOSE
 	/*
@@ -385,6 +388,7 @@ void panic(const char *fmt, ...)
 	if (!panic_blink)
 		panic_blink = no_blink;
 
+	dbg_flush();
 	if (panic_timeout > 0) {
 		/*
 		 * Delay timeout seconds before rebooting the machine.

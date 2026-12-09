@@ -298,6 +298,216 @@ u64 cpu_logical_map(unsigned int cpu)
 	return __cpu_logical_map[cpu];
 }
 
+#include <linux/io.h>
+#include <asm/early_ioremap.h>
+
+/* DBG-MARK helper: stage number into the ramoops pmsg zone */
+#include <asm/fixmap.h>
+
+void dbg_mark(unsigned int stage)
+{
+	unsigned long a;
+	void __iomem *p = (void __iomem *)__fix_to_virt(FIX_EARLYCON_MEM_BASE);
+
+	for (a = 0x4d010000UL; a < 0x4d0f0000UL; a += 0x1000) {
+		clear_fixmap(FIX_EARLYCON_MEM_BASE);
+		set_fixmap_io(FIX_EARLYCON_MEM_BASE, a);
+		writel_relaxed(stage, p + 76);
+	}
+	clear_fixmap(FIX_EARLYCON_MEM_BASE);
+}
+
+void dbg_text(const char *s)
+{
+	u32 w[8] = { 0 };
+	unsigned long a;
+	unsigned int i;
+	void __iomem *p = (void __iomem *)__fix_to_virt(FIX_EARLYCON_MEM_BASE);
+
+	for (i = 0; i < 31 && s[i]; i++)
+		((char *)w)[i] = s[i];
+	for (a = 0x4d010000UL; a < 0x4d0f0000UL; a += 0x1000) {
+		clear_fixmap(FIX_EARLYCON_MEM_BASE);
+		set_fixmap_io(FIX_EARLYCON_MEM_BASE, a);
+		for (i = 0; i < 8; i++)
+			writel_relaxed(w[i], p + 88 + 4 * i);
+	}
+	clear_fixmap(FIX_EARLYCON_MEM_BASE);
+}
+
+#include <linux/console.h>
+#include <linux/device.h>
+#include <linux/platform_device.h>
+#include <linux/of.h>
+#include <linux/of.h>
+
+static char dbg_ring[4096];
+static unsigned int dbg_head;
+
+static void dbg_con_write(struct console *con, const char *s, unsigned int n)
+{
+	static const char *const k[] = { "DBG", "init:", "ufs", "UFS", "panic", "WARN", "BUG", "Unable", "failed" };
+	static bool all;
+	unsigned int i;
+
+	if (!all && strnstr(s, "init first stage", n))
+		all = true;
+	if (!all) {
+		for (i = 0; i < ARRAY_SIZE(k); i++)
+			if (strnstr(s, k[i], n))
+				break;
+		if (i == ARRAY_SIZE(k))
+			return;
+	}
+	while (n--)
+		dbg_ring[dbg_head++ % sizeof(dbg_ring)] = *s++;
+}
+
+static struct console dbg_con = {
+	.name	= "dbgcon",
+	.write	= dbg_con_write,
+	.flags	= CON_PRINTBUFFER | CON_ENABLED,
+	.index	= -1,
+};
+
+static int __init dbg_con_init(void)
+{
+	console_loglevel = 8;
+	register_console(&dbg_con);
+	return 0;
+}
+console_initcall(dbg_con_init);
+
+static int dbg_dev_cb(struct device *dev, void *data)
+{
+	char b[160];
+	struct device_link *l;
+	int ns = 0;
+	const char *c;
+
+	(*(int *)data)++;
+	if (strstr(dev_name(dev), "ufs")) {
+		c = dev->of_node ? of_get_property(dev->of_node, "compatible", NULL) : NULL;
+		list_for_each_entry(l, &dev->links.suppliers, c_node)
+			ns++;
+		scnprintf(b, sizeof(b), "DBGDEV %s drv=%s compat=%s sup=%d ls=%d\n",
+			  dev_name(dev), dev->driver ? dev->driver->name : "none",
+			  c ? c : "-", ns, dev->links.status);
+		dbg_con_write(NULL, b, strlen(b));
+		list_for_each_entry(l, &dev->links.suppliers, c_node) {
+			scnprintf(b, sizeof(b), "DBGSUP %s <- %s st=%d\n",
+				  dev_name(dev), dev_name(l->supplier), l->status);
+			dbg_con_write(NULL, b, strlen(b));
+		}
+	}
+	return 0;
+}
+
+static int dbg_drv_cb(struct device_driver *drv, void *data)
+{
+	char b[128];
+
+	if (strstr(drv->name, "ufs")) {
+		scnprintf(b, sizeof(b), "DBGDRV %s match=%s\n", drv->name,
+			  drv->of_match_table ? drv->of_match_table->compatible : "-");
+		dbg_con_write(NULL, b, strlen(b));
+	}
+	return 0;
+}
+
+static const char *const dbg_rm[] = {
+	"clocks", "clock-names", "freq-table-hz", "vcc-supply",
+	"vcc-fixed-regulator", "vcc-voltage", "vcc-voltage-plus",
+};
+
+static int __init dbg_dt_fixup(void)
+{
+	struct device_node *np = of_find_compatible_node(NULL, NULL, "mediatek,ufshci");
+	unsigned int i;
+
+	if (!np)
+		return 0;
+	for (i = 0; i < ARRAY_SIZE(dbg_rm); i++) {
+		struct property *p = of_find_property(np, dbg_rm[i], NULL);
+
+		if (p)
+			of_remove_property(np, p);
+	}
+	of_node_put(np);
+	pr_info("DBGFIX ufshci properties removed\n");
+	return 0;
+}
+core_initcall(dbg_dt_fixup);
+
+
+#include <linux/timer.h>
+
+static void dbg_flush_ring(void)
+{
+	static char out[4000];
+	unsigned long a;
+	unsigned int i, cnt, start;
+	void __iomem *p = (void __iomem *)__fix_to_virt(FIX_EARLYCON_MEM_BASE);
+
+	cnt = dbg_head < sizeof(out) ? dbg_head : sizeof(out);
+	start = dbg_head - cnt;
+	for (i = 0; i < cnt; i++)
+		out[i] = dbg_ring[(start + i) % sizeof(dbg_ring)];
+	for (a = 0x4d010000UL; a < 0x4d0f0000UL; a += 0x1000) {
+		clear_fixmap(FIX_EARLYCON_MEM_BASE);
+		set_fixmap_io(FIX_EARLYCON_MEM_BASE, a);
+		writel_relaxed(0x43474244, p);
+		writel_relaxed(cnt, p + 4);
+		writel_relaxed(cnt, p + 8);
+		for (i = 0; i < cnt; i += 4) {
+			u32 w;
+
+			memcpy(&w, &out[i], 4);
+			writel_relaxed(w, p + 12 + i);
+		}
+	}
+	clear_fixmap(FIX_EARLYCON_MEM_BASE);
+}
+
+void dbg_flush(void)
+{
+	char b[48];
+	int ndev = 0;
+
+	bus_for_each_dev(&platform_bus_type, NULL, &ndev, dbg_dev_cb);
+	scnprintf(b, sizeof(b), "DBGDEV total %d\n", ndev);
+	dbg_con_write(NULL, b, strlen(b));
+	bus_for_each_drv(&platform_bus_type, NULL, NULL, dbg_drv_cb);
+	dbg_flush_ring();
+}
+
+static struct timer_list dbg_timer;
+
+static void dbg_timer_fn(struct timer_list *t)
+{
+	dbg_flush_ring();
+	mod_timer(&dbg_timer, jiffies + 2 * HZ);
+}
+
+static int __init dbg_timer_init(void)
+{
+	timer_setup(&dbg_timer, dbg_timer_fn, 0);
+	mod_timer(&dbg_timer, jiffies + 2 * HZ);
+	return 0;
+}
+late_initcall(dbg_timer_init);
+
+
+
+
+void __init dbg_k0(void)
+{
+	early_fixmap_init();
+	early_ioremap_init();
+	dbg_mark(7);
+}
+
+
 void __init __no_sanitize_address setup_arch(char **cmdline_p)
 {
 	init_mm.start_code = (unsigned long) _text;
@@ -316,8 +526,10 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 
 	early_fixmap_init();
 	early_ioremap_init();
+	dbg_mark(1);
 
 	setup_machine_fdt(__fdt_pointer);
+	dbg_mark(2);
 
 	/*
 	 * Initialise the static keys early as they may be enabled by the
@@ -325,6 +537,7 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 	 */
 	jump_label_init();
 	parse_early_param();
+	dbg_mark(3);
 
 	/*
 	 * Unmask asynchronous aborts and fiq after bringing up possible
@@ -346,8 +559,10 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 	     pr_warn(FW_BUG "Kernel image misaligned at boot, please fix your bootloader!");
 
 	arm64_memblock_init();
+	dbg_mark(4);
 
 	paging_init();
+	dbg_mark(5);
 
 	acpi_table_upgrade();
 
@@ -358,10 +573,12 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 		unflatten_device_tree();
 
 	bootmem_init();
+	dbg_mark(6);
 
 	kasan_init();
 
 	request_standard_resources();
+	dbg_mark(20);
 
 	early_ioremap_reset();
 
@@ -372,6 +589,7 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 
 	init_bootcpu_ops();
 	smp_init_cpus();
+	dbg_mark(21);
 	smp_build_mpidr_hash();
 
 	/* Init percpu seeds for random tags after cpus are set up. */

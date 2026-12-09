@@ -814,11 +814,14 @@ void __init __weak arch_call_rest_init(void)
 	rest_init();
 }
 
+void __init dbg_k0(void);
+void dbg_mark(unsigned int);
 asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 {
 	char *command_line;
 	char *after_dashes;
 
+	dbg_k0();
 	set_task_stack_end_magic(&init_task);
 	smp_setup_processor_id();
 	debug_objects_early_init();
@@ -837,6 +840,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	pr_notice("%s", linux_banner);
 	early_security_init();
 	setup_arch(&command_line);
+	dbg_mark(22);
 	setup_boot_config(command_line);
 	setup_command_line(command_line);
 	setup_nr_cpu_ids();
@@ -871,6 +875,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	sort_main_extable();
 	trap_init();
 	mm_init();
+	dbg_mark(23);
 	poking_init();
 	ftrace_init();
 
@@ -883,6 +888,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	 * time - but meanwhile we still have a functioning scheduler.
 	 */
 	sched_init();
+	dbg_mark(24);
 
 	if (WARN(!irqs_disabled(),
 		 "Interrupts were enabled *very* early, fixing it\n"))
@@ -914,6 +920,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	/* init some links before init_ISA_irqs() */
 	early_irq_init();
 	init_IRQ();
+	dbg_mark(25);
 	tick_init();
 	rcu_init_nohz();
 	init_timers();
@@ -922,6 +929,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	timekeeping_init();
 	kfence_init();
 	time_init();
+	dbg_mark(26);
 
 	/*
 	 * For best initial stack canary entropy, prepare it after:
@@ -942,6 +950,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	local_irq_enable();
 
 	kmem_cache_init_late();
+	dbg_mark(27);
 
 	/*
 	 * HACK ALERT! This is early. We're enabling the console before
@@ -949,6 +958,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	 * this. But we do want output early, in case something goes wrong.
 	 */
 	console_init();
+	dbg_mark(28);
 	if (panic_later)
 		panic("Too many boot %s vars at `%s'", panic_later,
 		      panic_param);
@@ -977,7 +987,9 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	if (late_time_init)
 		late_time_init();
 	sched_clock_init();
+	dbg_mark(29);
 	calibrate_delay();
+	dbg_mark(30);
 
 	arch_cpu_finalize_init();
 
@@ -990,6 +1002,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	thread_stack_cache_init();
 	cred_init();
 	fork_init();
+	dbg_mark(31);
 	proc_caches_init();
 	uts_ns_init();
 	buffer_init();
@@ -997,6 +1010,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	security_init();
 	dbg_late_init();
 	vfs_caches_init();
+	dbg_mark(32);
 	pagecache_init();
 	signals_init();
 	seq_file_init();
@@ -1004,6 +1018,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	nsfs_init();
 	cpuset_init();
 	cgroup_init();
+	dbg_mark(33);
 	taskstats_init_early();
 	delayacct_init();
 
@@ -1013,6 +1028,7 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	kcsan_init();
 
 	/* Do the rest non-__init'ed, we're now alive */
+	dbg_mark(34);
 	arch_call_rest_init();
 
 	prevent_tail_call_optimization();
@@ -1168,6 +1184,7 @@ int __init_or_module do_one_initcall(initcall_t fn)
 	if (initcall_blacklisted(fn))
 		return -EPERM;
 
+	dbg_mark((unsigned int)(unsigned long)fn);
 	do_trace_initcall_start(fn);
 	ret = fn();
 	do_trace_initcall_finish(fn, ret);
@@ -1370,6 +1387,7 @@ static int __ref kernel_init(void *unused)
 	int ret;
 
 	kernel_init_freeable();
+	dbg_mark(36);
 	/* need to finish all async __init code before freeing the memory */
 	async_synchronize_full();
 	kprobe_free_init_mem();
@@ -1393,6 +1411,7 @@ static int __ref kernel_init(void *unused)
 
 	if (ramdisk_execute_command) {
 		ret = run_init_process(ramdisk_execute_command);
+		dbg_mark(0x1e000000u | (unsigned int)(-ret));
 		if (!ret)
 			return 0;
 		pr_err("Failed to execute %s (error %d)\n",

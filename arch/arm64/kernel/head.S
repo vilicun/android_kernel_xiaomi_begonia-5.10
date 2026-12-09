@@ -103,12 +103,68 @@ pe_header:
 	 *  x24        __primary_switch() .. relocate_kernel()  current RELR displacement
 	 */
 SYM_CODE_START(primary_entry)
+	/* DBG-MARK: marker + boot snapshot, MMU off */
+	.macro	DBGSTAGE, n
+	movz	x9, #0x4d01, lsl #16
+	movz	x10, #0x4d0f, lsl #16
+	mov	w12, #\n
+1:	str	w12, [x9, #72]
+	add	x9, x9, #0x1000
+	cmp	x9, x10
+	b.lo	1b
+	.endm
+	movz	x9, #0x4d01, lsl #16
+	movz	x10, #0x4d0f, lsl #16
+	movz	w11, #0x4244
+	movk	w11, #0x4347, lsl #16
+	mov	w12, #108
+	movz	w13, #0x2e35
+	movk	w13, #0x3031, lsl #16
+	movz	w14, #0x4520
+	movk	w14, #0x544e, lsl #16
+	movz	w15, #0x5952
+	movk	w15, #0x4f20, lsl #16
+	mov	w16, #0x0a4b
+	movz	w17, #0x5145
+	mrs	x5, CurrentEL
+	adr	x6, primary_entry
+1:	str	w11, [x9]
+	str	w12, [x9, #4]
+	str	w12, [x9, #8]
+	str	w13, [x9, #12]
+	str	w14, [x9, #16]
+	str	w15, [x9, #20]
+	str	w16, [x9, #24]
+	str	x0, [x9, #32]
+	str	x1, [x9, #40]
+	str	x6, [x9, #48]
+	str	x5, [x9, #56]
+	str	wzr, [x9, #72]
+	str	wzr, [x9, #76]
+	str	w17, [x9, #80]
+	str	xzr, [x9, #88]
+	str	xzr, [x9, #96]
+	str	xzr, [x9, #104]
+	str	xzr, [x9, #112]
+	add	x9, x9, #0x1000
+	cmp	x9, x10
+	b.lo	1b
+	ldr	w7, [x0]
+	ldr	w8, [x0, #4]
+	movz	x9, #0x4d01, lsl #16
+2:	str	w7, [x9, #64]
+	str	w8, [x9, #68]
+	add	x9, x9, #0x1000
+	cmp	x9, x10
+	b.lo	2b
 	bl	preserve_boot_args
 	bl	init_kernel_el			// w0=cpu_boot_mode
 	adrp	x23, __PHYS_OFFSET
 	and	x23, x23, MIN_KIMG_ALIGN - 1	// KASLR offset, defaults to 0
 	bl	set_cpu_boot_mode_flag
+	DBGSTAGE 1
 	bl	__create_page_tables
+	DBGSTAGE 2
 	/*
 	 * The following calls CPU setup code, see arch/arm64/mm/proc.S for
 	 * details.
@@ -116,6 +172,7 @@ SYM_CODE_START(primary_entry)
 	 * the TCR will have been set.
 	 */
 	bl	__cpu_setup			// initialise processor
+	DBGSTAGE 3
 	b	__primary_switch
 SYM_CODE_END(primary_entry)
 
