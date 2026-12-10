@@ -155,3 +155,8 @@ x509.genkey
 
 # Documentation toolchain
 sphinx_*/
+
+# begonia bring-up
+/out/
+*.zip
+Image.gz-dtb
