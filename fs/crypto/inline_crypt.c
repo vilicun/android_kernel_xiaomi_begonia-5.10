@@ -13,6 +13,7 @@
  */
 
 #include <linux/blk-crypto.h>
+#include <linux/magic.h>
 #include <linux/blkdev.h>
 #include <linux/buffer_head.h>
 #include <linux/keyslot-manager.h>
@@ -234,13 +235,50 @@ bool __fscrypt_inode_uses_inline_crypto(const struct inode *inode)
 }
 EXPORT_SYMBOL_GPL(__fscrypt_inode_uses_inline_crypto);
 
+/*
+ * MediaTek HWFBE compatibility. The vendor 4.14 kernel of this phone (see its
+ * fs/crypto/inline_crypt.c, "backward compatible to MTK HWFBE projects") does
+ * not use the plain block number as the IV for v1 policies on F2FS: the IV is
+ * (inode number << 32) | block number, with the block number counted in units
+ * of the device's physical block size and an all-zero IV replaced by all ones.
+ * The data on /data was written that way, so it only decrypts with the same IV.
+ */
+static void fscrypt_generate_iv_mtk(union fscrypt_iv *iv, u64 lblk_num,
+				    const struct fscrypt_info *ci)
+{
+	const struct super_block *sb = ci->ci_inode->i_sb;
+	unsigned int bz_bits = PAGE_SHIFT;
+
+	memset(iv, 0, ci->ci_mode->ivsize);
+
+	if (sb->s_bdev && bdev_get_queue(sb->s_bdev))
+		bz_bits = blksize_bits(
+			queue_physical_block_size(bdev_get_queue(sb->s_bdev)));
+
+	if (bz_bits < PAGE_SHIFT)
+		lblk_num <<= (PAGE_SHIFT - bz_bits);
+	else
+		lblk_num >>= (bz_bits - PAGE_SHIFT);
+
+	lblk_num = (((u64)ci->ci_inode->i_ino & 0xFFFFFFFF) << 32) |
+		   (lblk_num & 0xFFFFFFFF);
+	if (!lblk_num)
+		lblk_num = ~lblk_num;
+
+	iv->lblk_num = cpu_to_le64(lblk_num);
+}
+
 static void fscrypt_generate_dun(const struct fscrypt_info *ci, u64 lblk_num,
 				 u64 dun[BLK_CRYPTO_DUN_ARRAY_SIZE])
 {
 	union fscrypt_iv iv;
 	int i;
 
-	fscrypt_generate_iv(&iv, lblk_num, ci);
+	if (ci->ci_policy.version == FSCRYPT_POLICY_V1 &&
+	    ci->ci_inode->i_sb->s_magic == F2FS_SUPER_MAGIC)
+		fscrypt_generate_iv_mtk(&iv, lblk_num, ci);
+	else
+		fscrypt_generate_iv(&iv, lblk_num, ci);
 
 	BUILD_BUG_ON(FSCRYPT_MAX_IV_SIZE > BLK_CRYPTO_MAX_IV_SIZE);
 	memset(dun, 0, BLK_CRYPTO_MAX_IV_SIZE);

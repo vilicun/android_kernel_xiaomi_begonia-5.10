@@ -70,6 +70,15 @@ static int pm_qos_get_value(struct pm_qos_constraints *c)
 	case PM_QOS_MAX:
 		return plist_last(&c->list)->prio;
 
+	case PM_QOS_SUM: {
+		struct plist_node *node;
+		int total = 0;
+
+		plist_for_each(node, &c->list)
+			total += node->prio;
+		return total;
+	}
+
 	default:
 		WARN(1, "Unknown PM QoS type in %s\n", __func__);
 		return PM_QOS_DEFAULT_VALUE;

@@ -28,6 +28,7 @@
 #include "smp.h"
 
 #include <trace/hooks/sched.h>
+#include <linux/sched/mtk_vendor.h>
 #include <trace/hooks/dtask.h>
 
 /*
@@ -1106,27 +1107,55 @@ static void uclamp_sync_util_min_rt_default(void)
 	rcu_read_unlock();
 }
 
+/* schedtune's "only boost tasks at least this big"; 0 boosts everything */
+int stune_task_threshold;
+
+#ifdef CONFIG_UCLAMP_TASK_GROUP
+/* vendor boost: a floor under UCLAMP_MIN, 0 unless perfmgr/FPSGO set one */
+static inline unsigned int mtk_uclamp_floor(struct task_struct *p)
+{
+	struct task_group *tg = task_group(p);
+	unsigned int floor, boost;
+
+	floor = max(READ_ONCE(root_task_group.mtk_uclamp_min),
+		    READ_ONCE(tg->mtk_uclamp_min));
+	boost = max(READ_ONCE(root_task_group.mtk_boost),
+		    READ_ONCE(tg->mtk_boost));
+	if (boost && READ_ONCE(p->se.avg.util_avg) >= stune_task_threshold)
+		floor = max_t(unsigned int, floor,
+			      boost * SCHED_CAPACITY_SCALE / 100);
+
+	return floor;
+}
+#endif
+
 static inline struct uclamp_se
 uclamp_tg_restrict(struct task_struct *p, enum uclamp_id clamp_id)
 {
 	/* Copy by value as we could modify it */
 	struct uclamp_se uc_req = p->uclamp_req[clamp_id];
 #ifdef CONFIG_UCLAMP_TASK_GROUP
-	unsigned int tg_min, tg_max, value;
+	unsigned int tg_min, tg_max, value, floor = 0;
+
+	if (clamp_id == UCLAMP_MIN)
+		floor = mtk_uclamp_floor(p);
 
 	/*
 	 * Tasks in autogroups or root task group will be
 	 * restricted by system defaults.
 	 */
-	if (task_group_is_autogroup(task_group(p)))
+	if (task_group_is_autogroup(task_group(p)) ||
+	    task_group(p) == &root_task_group) {
+		if (floor > uc_req.value)
+			uclamp_se_set(&uc_req, floor, false);
 		return uc_req;
-	if (task_group(p) == &root_task_group)
-		return uc_req;
+	}
 
 	tg_min = task_group(p)->uclamp[UCLAMP_MIN].value;
 	tg_max = task_group(p)->uclamp[UCLAMP_MAX].value;
 	value = uc_req.value;
 	value = clamp(value, tg_min, tg_max);
+	value = max(value, min(floor, tg_max));
 	uclamp_se_set(&uc_req, value, false);
 #endif
 
@@ -1391,6 +1420,95 @@ uclamp_update_active_tasks(struct cgroup_subsys_state *css)
 	css_task_iter_end(&it);
 }
 
+/* idx as in mt-plat/eas_ctrl.h: ROOT, FG, BG, TA, RT. Call under RCU. */
+static struct task_group *mtk_tg_lookup(int idx)
+{
+	static const char * const names[] = {
+		NULL, "foreground", "background", "top-app", "rt",
+	};
+	struct cgroup_subsys_state *css;
+
+	if (idx == 0)
+		return &root_task_group;
+	if (idx < 0 || idx >= ARRAY_SIZE(names))
+		return NULL;
+
+	css_for_each_child(css, &root_task_group.css)
+		if (!strcmp(css->cgroup->kn->name, names[idx]))
+			return container_of(css, struct task_group, css);
+
+	return NULL;
+}
+
+int mtk_tg_set(int idx, enum mtk_tg_knob knob, int val)
+{
+	struct cgroup_subsys_state *css;
+	struct task_group *tg;
+	int ret = 0;
+
+	mutex_lock(&uclamp_mutex);
+	rcu_read_lock();
+	tg = mtk_tg_lookup(idx);
+	if (!tg) {
+		ret = -EINVAL;
+		goto out;
+	}
+
+	switch (knob) {
+	case MTK_TG_UCLAMP_MIN:
+		if (tg->mtk_uclamp_min == val)
+			goto out;
+		WRITE_ONCE(tg->mtk_uclamp_min, val);
+		break;
+	case MTK_TG_BOOST:
+		if (tg->mtk_boost == val)
+			goto out;
+		WRITE_ONCE(tg->mtk_boost, val);
+		break;
+	case MTK_TG_PREFER_IDLE:
+		WRITE_ONCE(tg->mtk_prefer_idle, val);
+		goto out;
+	}
+
+	if (val)
+		static_branch_enable(&sched_uclamp_used);
+
+	/* move the tasks already queued to their new clamp bucket */
+	css_for_each_descendant_pre(css, &tg->css)
+		uclamp_update_active_tasks(css);
+out:
+	rcu_read_unlock();
+	mutex_unlock(&uclamp_mutex);
+	return ret;
+}
+
+int mtk_tg_get(int idx, enum mtk_tg_knob knob)
+{
+	struct task_group *tg;
+	int val = 0;
+
+	rcu_read_lock();
+	tg = mtk_tg_lookup(idx);
+	if (tg)
+		val = knob == MTK_TG_UCLAMP_MIN ? tg->mtk_uclamp_min :
+		      knob == MTK_TG_BOOST ? tg->mtk_boost :
+		      tg->mtk_prefer_idle;
+	rcu_read_unlock();
+
+	return val;
+}
+
+int mtk_task_boost(struct task_struct *p)
+{
+	int boost;
+
+	rcu_read_lock();
+	boost = max(root_task_group.mtk_boost, task_group(p)->mtk_boost);
+	rcu_read_unlock();
+
+	return boost;
+}
+
 static void cpu_util_update_eff(struct cgroup_subsys_state *css);
 static void uclamp_update_root_tg(void)
 {
@@ -1407,6 +1525,9 @@ static void uclamp_update_root_tg(void)
 }
 #else
 static void uclamp_update_root_tg(void) { }
+int mtk_tg_set(int idx, enum mtk_tg_knob knob, int val) { return -EINVAL; }
+int mtk_tg_get(int idx, enum mtk_tg_knob knob) { return 0; }
+int mtk_task_boost(struct task_struct *p) { return 0; }
 #endif
 
 int sysctl_sched_uclamp_handler(struct ctl_table *table, int write,
@@ -1660,6 +1781,10 @@ static void __setscheduler_uclamp(struct task_struct *p,
 static inline void uclamp_fork(struct task_struct *p) { }
 static inline void uclamp_post_fork(struct task_struct *p) { }
 static inline void init_uclamp(void) { }
+int stune_task_threshold;
+int mtk_tg_set(int idx, enum mtk_tg_knob knob, int val) { return -EINVAL; }
+int mtk_tg_get(int idx, enum mtk_tg_knob knob) { return 0; }
+int mtk_task_boost(struct task_struct *p) { return 0; }
 #endif /* CONFIG_UCLAMP_TASK */
 
 static inline void enqueue_task(struct rq *rq, struct task_struct *p, int flags)
@@ -2576,6 +2701,13 @@ int select_task_rq(struct task_struct *p, int cpu, int sd_flags, int wake_flags)
 	else
 		cpu = cpumask_any(p->cpus_ptr);
 
+#ifdef CONFIG_MTK_SCHED_BOOST
+	/* big/little hint; returns @cpu for tasks without one */
+	if (p->nr_cpus_allowed > 1 && (p->sched_class == &fair_sched_class ||
+				       p->sched_class == &rt_sched_class))
+		cpu = select_task_prefer_cpu(p, cpu);
+#endif
+
 	/*
 	 * In order not to call set_task_cpu() on a blocking task we need
 	 * to rely on ttwu() to place the task on a valid ->cpus_ptr
@@ -3314,6 +3446,12 @@ int wake_up_state(struct task_struct *p, unsigned int state)
 static void __sched_fork(unsigned long clone_flags, struct task_struct *p)
 {
 	p->on_rq			= 0;
+#ifdef CONFIG_MEDIATEK_SOLUTION
+	p->mtk_rq_counted		= 0;
+	p->mtk_heavy			= 0;
+	p->mtk_overutil			= 0;
+	p->mtk_enqueued_ts		= 0;
+#endif
 
 	p->se.on_rq			= 0;
 	p->se.exec_start		= 0;

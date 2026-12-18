@@ -9,6 +9,7 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/of_device.h>
+#include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 #include <linux/reset.h>
@@ -1856,6 +1857,9 @@ static const struct of_device_id of_slave_match_tbl[] = {
 		.compatible = "mediatek,mt6359",
 		.data = &pmic_mt6359,
 	}, {
+		.compatible = "mediatek,mt6359-pmic",
+		.data = &pmic_mt6359,
+	}, {
 		/* The MT6380 PMIC only implements a regulator, so we bind it
 		 * directly instead of using a MFD.
 		 */
@@ -1996,6 +2000,9 @@ static const struct of_device_id of_pwrap_match_tbl[] = {
 		.compatible = "mediatek,mt6779-pwrap",
 		.data = &pwrap_mt6779,
 	}, {
+		.compatible = "mediatek,mt6785-pwrap",
+		.data = &pwrap_mt6779,
+	}, {
 		.compatible = "mediatek,mt6797-pwrap",
 		.data = &pwrap_mt6797,
 	}, {
@@ -2018,6 +2025,19 @@ static const struct of_device_id of_pwrap_match_tbl[] = {
 	}
 };
 MODULE_DEVICE_TABLE(of, of_pwrap_match_tbl);
+
+/* vendor drivers look the PMIC register map up by device node */
+struct regmap *pwrap_node_to_regmap(struct device_node *np)
+{
+	struct platform_device *pdev = of_find_device_by_node(np);
+	struct pmic_wrapper *wrp;
+
+	if (!pdev)
+		return ERR_PTR(-ENODEV);
+	wrp = platform_get_drvdata(pdev);
+	return wrp ? wrp->regmap : ERR_PTR(-EPROBE_DEFER);
+}
+EXPORT_SYMBOL_GPL(pwrap_node_to_regmap);
 
 static int pwrap_probe(struct platform_device *pdev)
 {

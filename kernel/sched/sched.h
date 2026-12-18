@@ -435,6 +435,10 @@ struct task_group {
 	struct uclamp_se	uclamp[UCLAMP_CNT];
 	/* Latency-sensitive flag used for a task group */
 	unsigned int		latency_sensitive;
+	/* vendor boost knobs (MediaTek perfmgr/FPSGO), all 0 by default */
+	unsigned int		mtk_uclamp_min;
+	unsigned int		mtk_boost;
+	unsigned int		mtk_prefer_idle;
 
 	ANDROID_VENDOR_DATA_ARRAY(1, 4);
 #endif
@@ -2614,7 +2618,8 @@ static inline bool uclamp_latency_sensitive(struct task_struct *p)
 		return false;
 	tg = container_of(css, struct task_group, css);
 
-	return tg->latency_sensitive;
+	return tg->latency_sensitive || tg->mtk_prefer_idle ||
+	       root_task_group.mtk_prefer_idle;
 }
 #else
 static inline bool uclamp_latency_sensitive(struct task_struct *p)

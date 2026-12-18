@@ -1387,6 +1387,15 @@ struct task_struct {
 	ANDROID_VENDOR_DATA_ARRAY(1, 64);
 	ANDROID_OEM_DATA_ARRAY(1, 32);
 
+#ifdef CONFIG_MEDIATEK_SOLUTION
+	/* MediaTek scheduler statistics and placement hint (drivers/misc) */
+	unsigned int			cpu_prefer;	/* SCHED_PREFER_*, inherited */
+	u8				mtk_rq_counted;
+	u8				mtk_heavy;
+	u8				mtk_overutil;
+	u64				mtk_enqueued_ts;
+#endif
+
 	/* PF_IO_WORKER */
 	ANDROID_KABI_USE(1, void *pf_io_worker);
 

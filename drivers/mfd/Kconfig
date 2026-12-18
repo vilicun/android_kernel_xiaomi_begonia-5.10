@@ -943,6 +943,10 @@ config MFD_MT6397
 	  accessing the device; additional drivers must be enabled in order
 	  to use the functionality of the device.
 
+config MT6358_MISC
+	tristate "MediaTek MT6358/MT6359 PMIC misc (32k, spare registers, power off)"
+	depends on MFD_MT6397 && MEDIATEK_SOLUTION
+
 config MFD_MENF21BMC
 	tristate "MEN 14F021P00 Board Management Controller Support"
 	depends on I2C

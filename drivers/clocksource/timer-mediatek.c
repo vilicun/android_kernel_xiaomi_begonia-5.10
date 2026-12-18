@@ -277,6 +277,19 @@ static int __init mtk_syst_init(struct device_node *node)
 	return 0;
 }
 
+/*
+ * MT6785 vendor DT: the system timer is "mediatek,sys_timer". It counts the
+ * fixed 13 MHz clock, whose provider is not registered yet at timer_of time.
+ */
+static int __init mtk_sys_timer_init(struct device_node *node)
+{
+	to.flags = TIMER_OF_IRQ | TIMER_OF_BASE;
+	to.of_clk.rate = 13000000;
+	to.of_clk.period = DIV_ROUND_CLOSEST(13000000, HZ);
+
+	return mtk_syst_init(node);
+}
+
 static int __init mtk_gpt_init(struct device_node *node)
 {
 	int ret;
@@ -313,3 +326,4 @@ static int __init mtk_gpt_init(struct device_node *node)
 }
 TIMER_OF_DECLARE(mtk_mt6577, "mediatek,mt6577-timer", mtk_gpt_init);
 TIMER_OF_DECLARE(mtk_mt6765, "mediatek,mt6765-timer", mtk_syst_init);
+TIMER_OF_DECLARE(mtk_mt6785_sys, "mediatek,sys_timer", mtk_sys_timer_init);

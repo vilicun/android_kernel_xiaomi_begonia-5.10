@@ -24,6 +24,7 @@
 #include <crypto/skcipher.h>
 #include <keys/user-type.h>
 #include <linux/hashtable.h>
+#include <linux/magic.h>
 #include <linux/scatterlist.h>
 
 #include "fscrypt_private.h"
@@ -268,6 +269,17 @@ static int setup_v1_file_key_derived(struct fscrypt_info *ci,
 {
 	u8 *derived_key;
 	int err;
+
+	/*
+	 * MediaTek HWFBE compatibility: the vendor 4.14 kernel of this phone
+	 * encrypts the contents of regular files that use inline encryption
+	 * with the master key itself; only filenames use the derived per-file
+	 * key.  /data was written that way.  The inode number is part of the IV
+	 * (see inline_crypt.c), so files do not share keystreams.
+	 */
+	if (S_ISREG(ci->ci_inode->i_mode) && ci->ci_inlinecrypt &&
+	    ci->ci_inode->i_sb->s_magic == F2FS_SUPER_MAGIC)
+		return fscrypt_set_per_file_enc_key(ci, raw_master_key);
 
 	/*
 	 * This cannot be a stack buffer because it will be passed to the

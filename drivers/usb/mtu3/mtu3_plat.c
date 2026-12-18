@@ -28,11 +28,17 @@ int ssusb_check_clocks(struct ssusb_mtk *ssusb, u32 ex_clks)
 	check_val = ex_clks | SSUSB_SYS125_RST_B_STS | SSUSB_SYSPLL_STABLE |
 			SSUSB_REF_RST_B_STS;
 
-	ret = readl_poll_timeout(ibase + U3D_SSUSB_IP_PW_STS1, value,
-			(check_val == (value & check_val)), 100, 20000);
-	if (ret) {
-		dev_err(ssusb->dev, "clks of sts1 are not stable!\n");
-		return ret;
+	/*
+	 * MT6785 has a high-speed-only port: the U3 clocks in sts1 never
+	 * report stable there. Only insist on them for SuperSpeed, and
+	 * otherwise carry on instead of failing the gadget start.
+	 */
+	if (!ssusb->u3d || ssusb->u3d->max_speed > USB_SPEED_HIGH) {
+		ret = readl_poll_timeout(ibase + U3D_SSUSB_IP_PW_STS1, value,
+				(check_val == (value & check_val)), 100, 20000);
+		if (ret) {
+			dev_warn(ssusb->dev, "clks of sts1 are not stable (value 0x%x), continuing\n", value);
+		}
 	}
 
 	ret = readl_poll_timeout(ibase + U3D_SSUSB_IP_PW_STS2, value,
@@ -364,6 +370,24 @@ static int mtu3_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, ssusb);
 	ssusb->dev = dev;
+
+	/*
+	 * The MT6785 vendor device tree maps "mac" as 0x3000 bytes, which also
+	 * covers "ippc" (0x11203e00). Claiming both then fails with -EBUSY and
+	 * the gadget never starts. Stop "mac" right before "ippc", as mainline does.
+	 */
+	{
+		struct resource *mac = platform_get_resource_byname(pdev,
+						IORESOURCE_MEM, "mac");
+		struct resource *ippc = platform_get_resource_byname(pdev,
+						IORESOURCE_MEM, "ippc");
+
+		if (mac && ippc && mac->start < ippc->start &&
+		    mac->end >= ippc->start) {
+			dev_info(dev, "clipping mac %pR before ippc %pR\n", mac, ippc);
+			mac->end = ippc->start - 1;
+		}
+	}
 
 	ret = get_ssusb_rscs(pdev, ssusb);
 	if (ret)

@@ -59,4 +59,10 @@ source "drivers/nfc/st-nci/Kconfig"
 source "drivers/nfc/nxp-nci/Kconfig"
 source "drivers/nfc/s3fwrn5/Kconfig"
 source "drivers/nfc/st95hf/Kconfig"
+config NFC_PN553_DEVICES
+	bool "Nxp pn553 NCI protocol driver (I2C) devices"
+	depends on I2C
+	help
+	  NFC controller used on begonia.
+
 endmenu

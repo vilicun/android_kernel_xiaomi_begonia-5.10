@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0
+menu "Pox Kernel Features (v4.0.0)"
+
+config POX_CONTROL
+	bool "Pox kernel control interface (/proc/perfmgr/pox_config)"
+	default y
+	help
+	  Exposes /proc/perfmgr/pox_config, /sys/kernel/pox_thermal_off,
+	  /sys/kernel/pox_channel, and DriveDroid CD-ROM LUN control for
+	  Pox Kernel Manager.
+
+config POX_OVERCLOCK
+	bool "Pox runtime GPU overclock interface (/sys/kernel/pox_overclock)"
+	depends on POX_CONTROL
+	default y
+	help
+	  Exposes /sys/kernel/pox_overclock (off at every boot; accepts
+	  factory-voltage GPU steps 821/835/850 MHz).
+
+config POX_SENSORS
+	bool "Pox sensor kill-switches (/sys/kernel/pox_sensors)"
+	default y
+	help
+	  Exposes /sys/kernel/pox_sensors for runtime camera, microphone,
+	  motion, light, and proximity overrides. All switches reset to off
+	  on reboot.
+
+endmenu

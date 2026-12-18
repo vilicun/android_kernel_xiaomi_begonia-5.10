@@ -1230,4 +1230,10 @@ config XILINX_XADC
 	  The driver can also be build as a module. If so, the module will be called
 	  xilinx-xadc.
 
+config MT635X_AUXADC
+	tristate "MediaTek PMIC auxiliary ADC"
+	depends on IIO
+	help
+	  Auxiliary ADC inside the MT635x PMICs (battery, die temperature).
+
 endmenu

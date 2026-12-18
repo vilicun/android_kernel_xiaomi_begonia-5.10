@@ -165,6 +165,12 @@ static long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
 	int ret = 0;
 	union ion_ioctl_arg data;
+	long legacy;
+
+	/* the MediaTek 4.14 ioctls */
+	legacy = pox_ion_ioctl(filp, cmd, arg);
+	if (legacy != -ENOIOCTLCMD)
+		return legacy;
 
 	if (_IOC_SIZE(cmd) > sizeof(data))
 		return -EINVAL;
@@ -218,10 +224,26 @@ static long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 	return ret;
 }
 
+#ifdef CONFIG_COMPAT
+static long ion_compat_ioctl(struct file *filp, unsigned int cmd,
+			     unsigned long arg)
+{
+	long legacy = pox_ion_compat_ioctl(filp, cmd, arg);
+
+	if (legacy != -ENOIOCTLCMD)
+		return legacy;
+	return compat_ptr_ioctl(filp, cmd, arg);
+}
+#endif
+
 static const struct file_operations ion_fops = {
 	.owner          = THIS_MODULE,
+	.open		= pox_ion_open,
+	.release	= pox_ion_close,
 	.unlocked_ioctl = ion_ioctl,
-	.compat_ioctl	= compat_ptr_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl	= ion_compat_ioctl,
+#endif
 };
 
 static int debug_shrink_set(void *data, u64 val)

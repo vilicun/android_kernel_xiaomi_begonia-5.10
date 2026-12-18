@@ -1432,6 +1432,14 @@ static void v4l_fill_fmtdesc(struct v4l2_fmtdesc *fmt)
 	case V4L2_META_FMT_D4XX:	descr = "Intel D4xx UVC Metadata"; break;
 	case V4L2_META_FMT_VIVID:       descr = "Vivid Metadata"; break;
 
+	case V4L2_PIX_FMT_ARGB1010102:	descr = "ARGB1010102"; break;
+	case V4L2_PIX_FMT_ABGR1010102:	descr = "ABGR1010102"; break;
+	case V4L2_PIX_FMT_RGBA1010102:	descr = "RGBA1010102"; break;
+	case V4L2_PIX_FMT_BGRA1010102:	descr = "BGRA1010102"; break;
+	case V4L2_PIX_FMT_P010M:	descr = "P010 2-planar"; break;
+	case V4L2_PIX_FMT_P010S:	descr = "P010"; break;
+	case V4L2_PIX_FMT_MT10:	descr = "MTK 10-bit compressed"; break;
+	case V4L2_PIX_FMT_MT10S:	descr = "MTK 10-bit compressed 1P"; break;
 	default:
 		/* Compressed formats */
 		flags = V4L2_FMT_FLAG_COMPRESSED;
@@ -1478,6 +1486,23 @@ static void v4l_fill_fmtdesc(struct v4l2_fmtdesc *fmt)
 		case V4L2_PIX_FMT_JPGL:		descr = "JPEG Lite"; break;
 		case V4L2_PIX_FMT_SE401:	descr = "GSPCA SE401"; break;
 		case V4L2_PIX_FMT_S5C_UYVY_JPG:	descr = "S5C73MX interleaved UYVY/JPEG"; break;
+		case V4L2_PIX_FMT_H265:	descr = "H.265"; break;
+		case V4L2_PIX_FMT_HEIF:	descr = "HEIF"; break;
+		case V4L2_PIX_FMT_S263:	descr = "S263"; break;
+		case V4L2_PIX_FMT_WMV1:	descr = "WMV1"; break;
+		case V4L2_PIX_FMT_WMV2:	descr = "WMV2"; break;
+		case V4L2_PIX_FMT_WMV3:	descr = "WMV3"; break;
+		case V4L2_PIX_FMT_WMVA:	descr = "WMVA"; break;
+		case V4L2_PIX_FMT_WVC1:	descr = "WVC1"; break;
+		case V4L2_PIX_FMT_RV30:	descr = "RV30"; break;
+		case V4L2_PIX_FMT_RV40:	descr = "RV40"; break;
+		case V4L2_PIX_FMT_AV1:	descr = "AV1"; break;
+		case V4L2_PIX_FMT_NV12_AFBC:	descr = "AFBC NV12"; break;
+		case V4L2_PIX_FMT_NV12_10B_AFBC:	descr = "10-bit AFBC NV12"; break;
+		case V4L2_PIX_FMT_RGB32_AFBC:	descr = "AFBC XRGB8888"; break;
+		case V4L2_PIX_FMT_BGR32_AFBC:	descr = "AFBC XBGR8888"; break;
+		case V4L2_PIX_FMT_RGBA1010102_AFBC:	descr = "AFBC RGBA1010102"; break;
+		case V4L2_PIX_FMT_BGRA1010102_AFBC:	descr = "AFBC BGRA1010102"; break;
 		case V4L2_PIX_FMT_MT21C:	descr = "Mediatek Compressed Format"; break;
 		case V4L2_PIX_FMT_SUNXI_TILED_NV12: descr = "Sunxi Tiled NV12 Format"; break;
 		default:

@@ -496,6 +496,15 @@ static int mtk_uart_apdma_probe(struct platform_device *pdev)
 	if (of_property_read_bool(np, "mediatek,dma-33bits"))
 		mtkd->support_33bits = true;
 
+	/* MT6785 vendor DT describes the address width as dma-bits */
+	{
+		u32 dma_bits = 0;
+
+		if (!of_property_read_u32(np, "dma-bits", &dma_bits) &&
+		    dma_bits > 32)
+			mtkd->support_33bits = true;
+	}
+
 	if (mtkd->support_33bits)
 		bit_mask = 33;
 
@@ -523,9 +532,15 @@ static int mtk_uart_apdma_probe(struct platform_device *pdev)
 
 	mtkd->dma_requests = MTK_UART_APDMA_NR_VCHANS;
 	if (of_property_read_u32(np, "dma-requests", &mtkd->dma_requests)) {
-		dev_info(&pdev->dev,
-			 "Using %u as missing dma-requests property\n",
-			 MTK_UART_APDMA_NR_VCHANS);
+		/* vendor DT has no dma-requests: one register bank per channel */
+		unsigned int banks = 0;
+
+		while (banks < MTK_UART_APDMA_NR_VCHANS &&
+		       platform_get_resource(pdev, IORESOURCE_MEM, banks))
+			banks++;
+		mtkd->dma_requests = banks;
+		dev_info(&pdev->dev, "no dma-requests, using %u channels\n",
+			 banks);
 	}
 
 	for (i = 0; i < mtkd->dma_requests; i++) {

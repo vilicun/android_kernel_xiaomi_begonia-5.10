@@ -69,7 +69,15 @@ obj-$(CONFIG_VIDEO_STM32_DCMI)		+= stm32/
 
 obj-$(CONFIG_VIDEO_MEDIATEK_VPU)	+= mtk-vpu/
 
+# With the vendor VCU the codec nodes of the MediaTek DT (vdec_gcon, venc_gcon)
+# are driven by the vendor driver; otherwise the mainline one is used.
+ifdef CONFIG_VIDEO_MEDIATEK_VCU
+obj-$(CONFIG_VIDEO_MEDIATEK_VCODEC)	+= mtk-vcodec-mt6785/
+else
 obj-$(CONFIG_VIDEO_MEDIATEK_VCODEC)	+= mtk-vcodec/
+endif
+obj-$(CONFIG_VIDEO_MEDIATEK_VCU)	+= mtk-vcu/
+obj-$(CONFIG_VB2_MEDIATEK_DMA_CONTIG)	+= mtk-videobuf/
 
 obj-$(CONFIG_VIDEO_MEDIATEK_MDP)	+= mtk-mdp/
 

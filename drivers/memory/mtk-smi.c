@@ -95,7 +95,7 @@ struct mtk_smi_larb { /* larb: local arbiter */
 	unsigned char			*bank;
 };
 
-static int mtk_smi_clk_enable(const struct mtk_smi *smi)
+static int mtk_smi_hw_clk_enable(const struct mtk_smi *smi)
 {
 	int ret;
 
@@ -126,7 +126,7 @@ err_disable_apb:
 	return ret;
 }
 
-static void mtk_smi_clk_disable(const struct mtk_smi *smi)
+static void mtk_smi_hw_clk_disable(const struct mtk_smi *smi)
 {
 	clk_disable_unprepare(smi->clk_gals1);
 	clk_disable_unprepare(smi->clk_gals0);
@@ -388,7 +388,7 @@ static int __maybe_unused mtk_smi_larb_resume(struct device *dev)
 		return ret;
 	}
 
-	ret = mtk_smi_clk_enable(&larb->smi);
+	ret = mtk_smi_hw_clk_enable(&larb->smi);
 	if (ret < 0) {
 		dev_err(dev, "Failed to enable clock(%d).\n", ret);
 		pm_runtime_put_sync(larb->smi_common_dev);
@@ -405,7 +405,7 @@ static int __maybe_unused mtk_smi_larb_suspend(struct device *dev)
 {
 	struct mtk_smi_larb *larb = dev_get_drvdata(dev);
 
-	mtk_smi_clk_disable(&larb->smi);
+	mtk_smi_hw_clk_disable(&larb->smi);
 	pm_runtime_put_sync(larb->smi_common_dev);
 	return 0;
 }
@@ -560,7 +560,7 @@ static int __maybe_unused mtk_smi_common_resume(struct device *dev)
 	u32 bus_sel = common->plat->bus_sel;
 	int ret;
 
-	ret = mtk_smi_clk_enable(common);
+	ret = mtk_smi_hw_clk_enable(common);
 	if (ret) {
 		dev_err(common->dev, "Failed to enable clock(%d).\n", ret);
 		return ret;
@@ -575,7 +575,7 @@ static int __maybe_unused mtk_smi_common_suspend(struct device *dev)
 {
 	struct mtk_smi *common = dev_get_drvdata(dev);
 
-	mtk_smi_clk_disable(common);
+	mtk_smi_hw_clk_disable(common);
 	return 0;
 }
 

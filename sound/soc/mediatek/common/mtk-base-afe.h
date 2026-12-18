@@ -1,15 +1,23 @@
-/* SPDX-License-Identifier: GPL-2.0 */
 /*
  * mtk-base-afe.h  --  Mediatek base afe structure
  *
  * Copyright (c) 2016 MediaTek Inc.
  * Author: Garlic Tseng <garlic.tseng@mediatek.com>
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
  */
 
 #ifndef _MTK_BASE_AFE_H_
 #define _MTK_BASE_AFE_H_
 
-#define MTK_STREAM_NUM (SNDRV_PCM_STREAM_LAST + 1)
+#define AFE_PCM_NAME "mtk-afe-pcm"
 
 struct mtk_base_memif_data {
 	int id;
@@ -27,14 +35,12 @@ struct mtk_base_memif_data {
 	int mono_shift;
 	int mono_invert;
 	int quad_ch_reg;
-	int quad_ch_mask;
+	int quad_ch_mask_shift;
 	int quad_ch_shift;
 	int enable_reg;
 	int enable_shift;
 	int hd_reg;
 	int hd_shift;
-	int hd_align_reg;
-	int hd_align_mshift;
 	int msb_reg;
 	int msb_shift;
 	int msb2_reg;
@@ -43,10 +49,10 @@ struct mtk_base_memif_data {
 	int agent_disable_shift;
 	/* playback memif only */
 	int pbuf_reg;
-	int pbuf_mask;
+	int pbuf_mask_shift;
 	int pbuf_shift;
 	int minlen_reg;
-	int minlen_mask;
+	int minlen_mask_shift;
 	int minlen_shift;
 };
 
@@ -62,8 +68,13 @@ struct mtk_base_irq_data {
 	int irq_en_shift;
 	int irq_clr_reg;
 	int irq_clr_shift;
+	int irq_ap_en_reg;
+	int irq_ap_en_shift;
+	int irq_scp_en_reg;
+	int irq_scp_en_shift;
 };
 
+struct dentry;
 struct device;
 struct list_head;
 struct mtk_base_afe_memif;
@@ -72,6 +83,10 @@ struct mtk_base_afe_dai;
 struct regmap;
 struct snd_pcm_substream;
 struct snd_soc_dai;
+struct snd_soc_dai_driver;
+typedef int (*mtk_sp_copy_f)(struct snd_pcm_substream *substream,
+				 int channel, unsigned long hwoff,
+				 void *buf, unsigned long bytes);
 
 struct mtk_base_afe {
 	void __iomem *base_addr;
@@ -89,6 +104,7 @@ struct mtk_base_afe {
 
 	struct mtk_base_afe_memif *memif;
 	int memif_size;
+	int memif_32bit_supported;
 	struct mtk_base_afe_irq *irqs;
 	int irqs_size;
 
@@ -105,22 +121,47 @@ struct mtk_base_afe {
 			  int dai_id, unsigned int rate);
 	int (*get_memif_pbuf_size)(struct snd_pcm_substream *substream);
 
+	void *sram;
 	int (*request_dram_resource)(struct device *dev);
 	int (*release_dram_resource)(struct device *dev);
 
+	struct dentry *debugfs;
+	const struct mtk_afe_debug_cmd *debug_cmds;
+
 	void *platform_priv;
+
+	int (*copy)(struct snd_pcm_substream *substream,
+		    int channel, unsigned long hwoff,
+		    void *buf, unsigned long bytes,
+		    mtk_sp_copy_f sp_copy);
 };
 
 struct mtk_base_afe_memif {
-	unsigned int phys_buf_addr;
-	int buffer_size;
+	unsigned char *dma_area;
+	dma_addr_t dma_addr;
+	size_t dma_bytes;
+
 	struct snd_pcm_substream *substream;
 	const struct mtk_base_memif_data *data;
 	int irq_usage;
 	int const_irq;
-	unsigned char *dma_area;
-	dma_addr_t dma_addr;
-	size_t dma_bytes;
+	unsigned int phys_buf_addr;
+	int buffer_size;
+
+	int using_sram;
+	int use_dram_only;
+	int use_adsp_share_mem;
+#if defined(CONFIG_MTK_VOW_BARGE_IN_SUPPORT)
+	bool vow_bargein_enable;
+#endif
+#if defined(CONFIG_SND_SOC_MTK_SCP_SMARTPA)
+	bool scp_spk_enable;
+#endif
+
+	int use_mmap_share_mem;  // 1 : dl   2 : ul
+
+	bool ack_enable;
+	int (*ack)(struct snd_pcm_substream *substream);
 };
 
 struct mtk_base_afe_irq {

@@ -26,6 +26,7 @@
 #include <linux/cpu.h>
 #include <linux/cpumask.h>
 #include <linux/cpuset.h>
+#include <linux/sched/mtk_vendor.h>
 #include <linux/err.h>
 #include <linux/errno.h>
 #include <linux/file.h>
@@ -3798,6 +3799,80 @@ void __cpuset_memory_pressure_bump(void)
 	fmeter_markevent(&task_cs(current)->fmeter);
 	rcu_read_unlock();
 }
+
+#ifdef CONFIG_MEDIATEK_SOLUTION
+/*
+ * MediaTek "sched boost foreground": narrow the Android foreground (2),
+ * foreground/boost (3) and top-app (6) cpusets to @global_cpus without
+ * touching what userspace asked for, which unset restores.
+ */
+static bool mtk_cpuset_matches(struct cpuset *cs, int cgroup_id)
+{
+	const char *name = cs->css.cgroup->kn->name;
+
+	switch (cgroup_id) {
+	case 2:
+		return !strcmp(name, "foreground");
+	case 3:
+		return !strcmp(name, "boost") && parent_cs(cs) != &top_cpuset &&
+		       !strcmp(parent_cs(cs)->css.cgroup->kn->name,
+			       "foreground");
+	case 6:
+		return !strcmp(name, "top-app");
+	}
+	return false;
+}
+
+static void mtk_cpuset_apply(struct cpumask *global_cpus, int cgroup_id)
+{
+	struct cgroup_subsys_state *pos_css;
+	struct cpuset *cs;
+	cpumask_var_t mask;
+
+	if (!zalloc_cpumask_var(&mask, GFP_KERNEL))
+		return;
+
+	get_online_cpus();
+	mutex_lock(&cpuset_mutex);
+	rcu_read_lock();
+	cpuset_for_each_descendant_pre(cs, pos_css, &top_cpuset) {
+		if (cs == &top_cpuset || !mtk_cpuset_matches(cs, cgroup_id) ||
+		    !css_tryget_online(&cs->css))
+			continue;
+		rcu_read_unlock();
+
+		if (!global_cpus ||
+		    !cpumask_and(mask, cs->cpus_requested, global_cpus))
+			cpumask_copy(mask, cs->cpus_requested);
+		cpumask_and(mask, mask, top_cpuset.effective_cpus);
+		if (cpumask_empty(mask))
+			cpumask_copy(mask, parent_cs(cs)->effective_cpus);
+
+		spin_lock_irq(&callback_lock);
+		cpumask_copy(cs->cpus_allowed, mask);
+		cpumask_copy(cs->effective_cpus, mask);
+		spin_unlock_irq(&callback_lock);
+		update_tasks_cpumask(cs);
+
+		rcu_read_lock();
+		css_put(&cs->css);
+	}
+	rcu_read_unlock();
+	mutex_unlock(&cpuset_mutex);
+	put_online_cpus();
+	free_cpumask_var(mask);
+}
+
+void set_user_space_global_cpuset(struct cpumask *global_cpus, int cgroup_id)
+{
+	mtk_cpuset_apply(global_cpus, cgroup_id);
+}
+
+void unset_user_space_global_cpuset(int cgroup_id)
+{
+	mtk_cpuset_apply(NULL, cgroup_id);
+}
+#endif /* CONFIG_MEDIATEK_SOLUTION */
 
 #ifdef CONFIG_PROC_PID_CPUSET
 /*

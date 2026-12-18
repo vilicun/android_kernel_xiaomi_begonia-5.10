@@ -24,6 +24,13 @@ config CPU_IDLE_GOV_LADDER
 config CPU_IDLE_GOV_MENU
 	bool "Menu governor (for tickless system)"
 
+config CPU_IDLE_GOV_MTK_MENU
+	bool "MTK menu governor (for MediaTek SoCs)"
+	depends on ARCH_MEDIATEK && FB
+	help
+	  The upstream menu governor with MediaTek's idle prediction policy.
+	  Takes precedence over menu and TEO.
+
 config CPU_IDLE_GOV_TEO
 	bool "Timer events oriented (TEO) governor (for tickless systems)"
 	help

@@ -21,11 +21,7 @@
 #include "clk-mtk.h"
 #include "clk-gate.h"
 #include "clk-mux.h"
-/* Camera power-domain state is not ported yet; keep these gates untouched. */
-static unsigned int cam_if_on(void)
-{
-	return 0;
-}
+#include "clk-mt6785-pg.h"
 
 #include <dt-bindings/clock/mt6785-clk.h>
 

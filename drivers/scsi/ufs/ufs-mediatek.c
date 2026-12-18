@@ -755,6 +755,17 @@ static int ufs_mtk_init(struct ufs_hba *hba)
 
 	host->ip_ver = ufshcd_readl(hba, REG_UFS_MTK_IP_VER);
 
+	/*
+	 * Begonia's fstab.mt6785 mounts /dev/block/platform/bootdevice/by-name/*.
+	 * Match the 4.14 vendor driver by renaming the UFS host device to "bootdevice".
+	 */
+	if (of_machine_is_compatible("mediatek,MT6785")) {
+		int rn = device_rename(hba->dev, "bootdevice");
+
+		if (rn)
+			dev_warn(hba->dev, "rename to bootdevice failed: %d\n", rn);
+	}
+
 	goto out;
 
 out_variant_clear:
@@ -1158,6 +1169,53 @@ static void ufs_mtk_event_notify(struct ufs_hba *hba,
  * The variant operations configure the necessary controller and PHY
  * handshake during initialization.
  */
+/*
+ * MT6785 keeps the crypto key registers in the secure world: keys written to
+ * the UFSHCI crypto configuration registers from here are not used, so they
+ * are handed to firmware instead (same protocol as the vendor 4.14 driver).
+ */
+#define MTK_SIP_CRYPTO_HIE_CFG_REQUEST	MTK_SIP_SMC_CMD(0x274)
+#define UFS_MTK_HIE_OFS_CFG_ID		24
+#define UFS_MTK_HIE_OFS_MODE		16
+#define UFS_MTK_HIE_OFS_KEY_BYTES	8
+#define UFS_MTK_HIE_AES_128_XTS		BIT(3)
+#define UFS_MTK_HIE_AES_256_XTS		BIT(5)
+
+static int ufs_mtk_program_key(struct ufs_hba *hba,
+			       const union ufs_crypto_cfg_entry *cfg, int slot)
+{
+	struct arm_smccc_res res;
+	unsigned long flags;
+	u32 para, mode;
+	int i;
+
+	if (cfg->crypto_cap_idx > 1)
+		return -EINVAL;
+	mode = cfg->crypto_cap_idx ? UFS_MTK_HIE_AES_256_XTS :
+				     UFS_MTK_HIE_AES_128_XTS;
+	para = (slot & 0xFF) << UFS_MTK_HIE_OFS_CFG_ID |
+	       mode << UFS_MTK_HIE_OFS_MODE |
+	       0x40 << UFS_MTK_HIE_OFS_KEY_BYTES;
+	if (!cfg->config_enable)
+		para |= 0x01;
+
+	spin_lock_irqsave(hba->host->host_lock, flags);
+	/* first call: slot, mode and the first 8 key bytes */
+	arm_smccc_smc(MTK_SIP_CRYPTO_HIE_CFG_REQUEST, para,
+		      le32_to_cpu(cfg->reg_val[0]),
+		      le32_to_cpu(cfg->reg_val[1]), 0, 0, 0, 0, &res);
+	/* then the rest of the 64 byte key, 12 bytes a call */
+	for (i = 2; i < 16; i += 3)
+		arm_smccc_smc(MTK_SIP_CRYPTO_HIE_CFG_REQUEST,
+			      le32_to_cpu(cfg->reg_val[i]),
+			      le32_to_cpu(cfg->reg_val[i + 1]),
+			      le32_to_cpu(cfg->reg_val[i + 2]),
+			      0, 0, 0, 0, &res);
+	spin_unlock_irqrestore(hba->host->host_lock, flags);
+
+	return 0;
+}
+
 static const struct ufs_hba_variant_ops ufs_hba_mtk_vops = {
 	.name                = "mediatek.ufshci",
 	.init                = ufs_mtk_init,
@@ -1172,6 +1230,7 @@ static const struct ufs_hba_variant_ops ufs_hba_mtk_vops = {
 	.resume              = ufs_mtk_resume,
 	.dbg_register_dump   = ufs_mtk_dbg_register_dump,
 	.device_reset        = ufs_mtk_device_reset,
+	.program_key         = ufs_mtk_program_key,
 	.event_notify        = ufs_mtk_event_notify,
 };
 

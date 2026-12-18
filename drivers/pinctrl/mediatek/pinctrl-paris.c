@@ -11,6 +11,7 @@
 
 #include <linux/gpio/driver.h>
 #include <linux/module.h>
+#include <linux/of_address.h>
 #include <dt-bindings/pinctrl/mt65xx.h>
 #include "pinctrl-paris.h"
 
@@ -921,11 +922,24 @@ int mtk_paris_pinctrl_probe(struct platform_device *pdev,
 	if (!hw->base)
 		return -ENOMEM;
 
-	for (i = 0; i < hw->soc->nbase_names; i++) {
-		hw->base[i] = devm_platform_ioremap_resource_byname(pdev,
-					hw->soc->base_names[i]);
-		if (IS_ERR(hw->base[i]))
-			return PTR_ERR(hw->base[i]);
+	if (of_property_read_bool(pdev->dev.of_node, "reg_bases")) {
+		for (i = 0; i < hw->soc->nbase_names; i++) {
+			struct device_node *np = of_parse_phandle(pdev->dev.of_node, "reg_bases", i);
+
+			if (!np)
+				return -EINVAL;
+			hw->base[i] = of_iomap(np, 0);
+			of_node_put(np);
+			if (!hw->base[i])
+				return -ENOMEM;
+		}
+	} else {
+		for (i = 0; i < hw->soc->nbase_names; i++) {
+			hw->base[i] = devm_platform_ioremap_resource_byname(pdev,
+						hw->soc->base_names[i]);
+			if (IS_ERR(hw->base[i]))
+				return PTR_ERR(hw->base[i]);
+		}
 	}
 
 	hw->nbase = hw->soc->nbase_names;

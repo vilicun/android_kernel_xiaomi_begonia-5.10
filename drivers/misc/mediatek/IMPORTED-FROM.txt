@@ -1,0 +1,6 @@
+Imported from MiCode/Xiaomi_Kernel_OpenSource branch begonia-r-oss at 777ef5dfc3c93ae5e8f004bec4285230295760b5
+Folders: drivers/misc/mediatek/teei drivers/misc/mediatek/tee_sanity
+Imported from MiCode/Xiaomi_Kernel_OpenSource branch begonia-r-oss at 777ef5dfc3c93ae5e8f004bec4285230295760b5
+Folders: drivers/misc/mediatek sound/soc/mediatek
+Imported from MiCode/Xiaomi_Kernel_OpenSource branch begonia-r-oss at 777ef5dfc3c93ae5e8f004bec4285230295760b5
+Folders: drivers/power/supply/mediatek drivers/mmc/host/mediatek drivers/input/keyboard/mediatek drivers/input/fingerprint drivers/input/touchscreen/mediatek drivers/input/touchscreen/NT36672A_G7 drivers/input/touchscreen/double_click.c

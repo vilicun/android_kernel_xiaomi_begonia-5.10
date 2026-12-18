@@ -173,6 +173,14 @@ config EXTCON_SM5502
 	  Silicon Mitus SM5502. The SM5502 is a USB port accessory
 	  detector and switch.
 
+config EXTCON_MTK_USB_STUB
+	tristate "MediaTek MT6785 USB extcon stub"
+	depends on OF
+	help
+	  Provides the mediatek,extcon-usb device the MT6785 device tree points
+	  the MTU3 controller at, reporting a connected USB device cable until
+	  real cable detection is ported.
+
 config EXTCON_USB_GPIO
 	tristate "USB GPIO extcon support"
 	depends on GPIOLIB || COMPILE_TEST
@@ -186,5 +194,7 @@ config EXTCON_USBC_CROS_EC
 	help
 	  Say Y here to enable USB Type C cable detection extcon support when
 	  using Chrome OS EC based USB Type-C ports.
+
+source "drivers/extcon/mediatek/Kconfig"
 
 endif

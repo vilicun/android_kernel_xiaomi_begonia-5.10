@@ -255,6 +255,12 @@ struct mtk_i2c {
 	bool ignore_restart_irq;
 	struct mtk_i2c_ac_timing ac_timing;
 	const struct mtk_i2c_compatible *dev_comp;
+
+	/* channel of the controller that the camera coprocessor (CCU) drives */
+	u32 ccu_offset;
+	u32 id;
+	void *ccu_dma_va;		/* two pages, the second is the CCU's */
+	dma_addr_t ccu_dma_pa;
 };
 
 /**
@@ -412,6 +418,8 @@ static const struct of_device_id mtk_i2c_of_match[] = {
 	{ .compatible = "mediatek,mt7622-i2c", .data = &mt7622_compat },
 	{ .compatible = "mediatek,mt8173-i2c", .data = &mt8173_compat },
 	{ .compatible = "mediatek,mt8183-i2c", .data = &mt8183_compat },
+	{ .compatible = "mediatek,mt6785-i2c", .data = &mt8183_compat },
+	{ .compatible = "mediatek,i2c", .data = &mt8183_compat },
 	{ .compatible = "mediatek,mt8192-i2c", .data = &mt8192_compat },
 	{}
 };
@@ -1174,6 +1182,165 @@ static const struct i2c_algorithm mtk_i2c_algorithm = {
 	.functionality = mtk_i2c_functionality,
 };
 
+/*
+ * CCU support, as in the 4.14 i2c-mtk driver. The AP sets up the controller's
+ * CCU channel and keeps its clocks on; the CCU firmware then fills the FIFO and
+ * starts the transfers itself.
+ */
+#define I2C_CCU_MCU_INTR		0x40
+#define I2C_CCU_MCU_INTR_TO_CCU		0x0002
+#define I2C_CCU_FIFO_ADDR_CLR_MCH	0x0004
+
+static struct mtk_i2c *mtk_i2c_ccu_from_adapter(struct i2c_adapter *adap)
+{
+	struct mtk_i2c *i2c;
+
+	if (!adap || adap->algo != &mtk_i2c_algorithm)
+		return NULL;
+
+	i2c = i2c_get_adapdata(adap);
+	return i2c->ccu_offset ? i2c : NULL;
+}
+
+static void mtk_i2c_ccu_writew(struct mtk_i2c *i2c, u16 ch, u16 val,
+			       enum I2C_REGS_OFFSET reg)
+{
+	writew(val, i2c->base + ch + i2c->dev_comp->regs[reg]);
+}
+
+int i2c_ccu_enable(struct i2c_adapter *adap, u16 ch_offset)
+{
+	struct mtk_i2c *i2c = mtk_i2c_ccu_from_adapter(adap);
+	u16 control_reg, ext_conf, intr;
+	u16 ch;
+	int ret;
+
+	if (!i2c)
+		return -ENODEV;
+	ch = ch_offset ? ch_offset : i2c->ccu_offset;
+
+	ret = mtk_i2c_clock_enable(i2c);
+	if (ret)
+		return ret;
+
+	i2c_lock_bus(adap, I2C_LOCK_ROOT_ADAPTER);
+
+	control_reg = I2C_CONTROL_ACKERR_DET_EN;
+	if (i2c->speed_hz > I2C_MAX_FAST_MODE_FREQ)
+		control_reg |= I2C_CONTROL_RS;
+	else
+		control_reg |= I2C_CONTROL_CLK_EXT_EN;
+	mtk_i2c_ccu_writew(i2c, ch, control_reg, OFFSET_CONTROL);
+
+	if (i2c->speed_hz <= I2C_MAX_STANDARD_MODE_FREQ)
+		ext_conf = I2C_ST_START_CON;
+	else
+		ext_conf = I2C_FS_START_CON;
+
+	mtk_i2c_ccu_writew(i2c, ch, i2c->use_push_pull ?
+			   I2C_IO_CONFIG_PUSH_PULL : I2C_IO_CONFIG_OPEN_DRAIN,
+			   OFFSET_IO_CONFIG);
+	mtk_i2c_ccu_writew(i2c, ch, I2C_DELAY_LEN, OFFSET_DELAY_LEN);
+	mtk_i2c_ccu_writew(i2c, ch, i2c->timing_reg, OFFSET_TIMING);
+	mtk_i2c_ccu_writew(i2c, ch, i2c->high_speed_reg, OFFSET_HS);
+	if (i2c->dev_comp->ltiming_adjust)
+		mtk_i2c_ccu_writew(i2c, ch, i2c->ltiming_reg, OFFSET_LTIMING);
+	if (i2c->dev_comp->timing_adjust) {
+		ext_conf = i2c->ac_timing.ext;
+		mtk_i2c_ccu_writew(i2c, ch, i2c->ac_timing.inter_clk_div,
+				   OFFSET_CLOCK_DIV);
+	}
+	mtk_i2c_ccu_writew(i2c, ch, ext_conf, OFFSET_EXT_CONF);
+
+	/* dummy one byte read from address 1, never started by the AP */
+	mtk_i2c_ccu_writew(i2c, ch, 0x3, OFFSET_SLAVE_ADDR);
+
+	/* the CCU handles NACK itself */
+	intr = I2C_ARB_LOST | I2C_TRANSAC_COMP;
+	mtk_i2c_ccu_writew(i2c, ch, intr | I2C_HS_NACKERR | I2C_ACKERR,
+			   OFFSET_INTR_STAT);
+	mtk_i2c_ccu_writew(i2c, ch,
+			   I2C_CCU_FIFO_ADDR_CLR_MCH | I2C_FIFO_ADDR_CLR,
+			   OFFSET_FIFO_ADDR_CLR);
+	mtk_i2c_ccu_writew(i2c, ch, intr, OFFSET_INTR_MASK);
+	mtk_i2c_ccu_writew(i2c, ch, 1, OFFSET_TRANSFER_LEN);
+	mtk_i2c_ccu_writew(i2c, ch, 1, OFFSET_TRANSAC_LEN);
+
+	/* interrupts of this channel go to the CCU only */
+	writew(I2C_CCU_MCU_INTR_TO_CCU, i2c->base + ch + I2C_CCU_MCU_INTR);
+
+	i2c_unlock_bus(adap, I2C_LOCK_ROOT_ADAPTER);
+	return 0;
+}
+EXPORT_SYMBOL(i2c_ccu_enable);
+
+int i2c_ccu_disable(struct i2c_adapter *adap)
+{
+	struct mtk_i2c *i2c = mtk_i2c_ccu_from_adapter(adap);
+	void __iomem *start;
+	int tries = 100;
+
+	if (!i2c)
+		return -ENODEV;
+
+	/* let a transfer the CCU started finish before gating the clocks */
+	start = i2c->base + i2c->ccu_offset + i2c->dev_comp->regs[OFFSET_START];
+	while ((readw(start) & I2C_TRANSAC_START) && --tries)
+		msleep(20);
+	if (!tries)
+		dev_err(i2c->dev, "CCU transfer did not finish\n");
+
+	mtk_i2c_clock_disable(i2c);
+	return 0;
+}
+EXPORT_SYMBOL(i2c_ccu_disable);
+
+int i2c_ccu_get_info(struct i2c_adapter *adap, void **dma_va,
+		     dma_addr_t *dma_pa, u32 *id)
+{
+	struct mtk_i2c *i2c = mtk_i2c_ccu_from_adapter(adap);
+
+	if (!i2c || !i2c->ccu_dma_va)
+		return -ENODEV;
+
+	*dma_va = i2c->ccu_dma_va + PAGE_SIZE;
+	*dma_pa = i2c->ccu_dma_pa + PAGE_SIZE;
+	*id = i2c->id;
+	return 0;
+}
+EXPORT_SYMBOL(i2c_ccu_get_info);
+
+/* for CCU error reports; the clocks are on while the CCU owns the channel */
+void i2c_ccu_dump(struct i2c_adapter *adap)
+{
+	struct mtk_i2c *i2c = mtk_i2c_ccu_from_adapter(adap);
+	void __iomem *base;
+	const u16 *regs;
+
+	if (!i2c || mtk_i2c_clock_enable(i2c))
+		return;
+
+	base = i2c->base + i2c->ccu_offset;
+	regs = i2c->dev_comp->regs;
+	dev_info(i2c->dev,
+		 "ccu channel: addr=%x mask=%x stat=%x ctrl=%x len=%x num=%x timing=%x start=%x fifo=%x\n",
+		 readw(base + regs[OFFSET_SLAVE_ADDR]),
+		 readw(base + regs[OFFSET_INTR_MASK]),
+		 readw(base + regs[OFFSET_INTR_STAT]),
+		 readw(base + regs[OFFSET_CONTROL]),
+		 readw(base + regs[OFFSET_TRANSFER_LEN]),
+		 readw(base + regs[OFFSET_TRANSAC_LEN]),
+		 readw(base + regs[OFFSET_TIMING]),
+		 readw(base + regs[OFFSET_START]),
+		 readw(base + regs[OFFSET_FIFO_STAT]));
+	dev_info(i2c->dev, "dma: int_flag=%x en=%x con=%x\n",
+		 readl(i2c->pdmabase + OFFSET_INT_FLAG),
+		 readl(i2c->pdmabase + OFFSET_EN),
+		 readl(i2c->pdmabase + OFFSET_CON));
+	mtk_i2c_clock_disable(i2c);
+}
+EXPORT_SYMBOL(i2c_ccu_dump);
+
 static int mtk_i2c_parse_dt(struct device_node *np, struct mtk_i2c *i2c)
 {
 	int ret;
@@ -1188,6 +1355,12 @@ static int mtk_i2c_parse_dt(struct device_node *np, struct mtk_i2c *i2c)
 
 	if (i2c->clk_src_div == 0)
 		return -EINVAL;
+
+	/* only the controllers shared with the CCU have these */
+	if (of_property_read_u32(np, "ch_offset_ccu", &i2c->ccu_offset))
+		i2c->ccu_offset = 0;
+	if (of_property_read_u32(np, "id", &i2c->id))
+		i2c->id = 0;
 
 	i2c->have_pmic = of_property_read_bool(np, "mediatek,have-pmic");
 	i2c->use_push_pull =
@@ -1299,6 +1472,14 @@ static int mtk_i2c_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev,
 			"Request I2C IRQ %d fail\n", irq);
 		return ret;
+	}
+
+	if (i2c->ccu_offset) {
+		i2c->ccu_dma_va = dmam_alloc_coherent(&pdev->dev, PAGE_SIZE * 2,
+						      &i2c->ccu_dma_pa,
+						      GFP_KERNEL);
+		if (!i2c->ccu_dma_va)
+			return -ENOMEM;
 	}
 
 	i2c_set_adapdata(&i2c->adap, i2c);

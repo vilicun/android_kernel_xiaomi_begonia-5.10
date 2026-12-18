@@ -19,6 +19,7 @@
 #include <linux/reboot.h>
 #include <linux/string.h>
 #include <linux/of.h>
+#include <linux/pox_control.h>
 #include <linux/suspend.h>
 
 #define CREATE_TRACE_POINTS
@@ -440,7 +441,8 @@ static void handle_thermal_trip(struct thermal_zone_device *tz, int trip)
 
 	if (type == THERMAL_TRIP_CRITICAL || type == THERMAL_TRIP_HOT)
 		handle_critical_trips(tz, trip, type);
-	else
+	else if (!pox_thermal_off_get() ||
+		 (tz->type && (strstr(tz->type, "batt") || strstr(tz->type, "chg"))))
 		handle_non_critical_trips(tz, trip);
 	/*
 	 * Alright, we handled this trip successfully.

@@ -579,6 +579,15 @@ static inline void smp_prepare_cpus(unsigned int maxcpus) { }
  * parsing is performed in place, and we should allow a component to
  * store reference of name/value for future reference.
  */
+/* Android picks off-mode charging from this option; this phone cannot leave it */
+static void __init no_offmode_charging(char *cmdline)
+{
+	char *p = strstr(cmdline, "androidboot.mode=charger");
+
+	if (IS_ENABLED(CONFIG_MTK_BOOT) && p)
+		memcpy(p + strlen("androidboot.mode="), "normal ", 7);
+}
+
 static void __init setup_command_line(char *command_line)
 {
 	size_t len, xlen = 0, ilen = 0;
@@ -838,6 +847,8 @@ asmlinkage __visible void __init __no_sanitize_address start_kernel(void)
 	early_security_init();
 	setup_arch(&command_line);
 	setup_boot_config(command_line);
+	no_offmode_charging(boot_command_line);
+	no_offmode_charging(command_line);
 	setup_command_line(command_line);
 	setup_nr_cpu_ids();
 	setup_per_cpu_areas();

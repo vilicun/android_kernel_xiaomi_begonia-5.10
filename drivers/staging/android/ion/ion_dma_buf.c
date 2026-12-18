@@ -331,6 +331,11 @@ static const struct dma_buf_ops dma_buf_ops = {
 	.get_flags = ion_dma_buf_get_flags,
 };
 
+struct ion_buffer *ion_dmabuf_buffer(struct dma_buf *dmabuf)
+{
+	return dmabuf->ops == &dma_buf_ops ? dmabuf->priv : NULL;
+}
+
 struct dma_buf *ion_dmabuf_alloc(struct ion_device *dev, size_t len,
 				 unsigned int heap_id_mask,
 				 unsigned int flags)

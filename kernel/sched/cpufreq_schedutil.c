@@ -13,6 +13,11 @@
 #include <linux/sched/cpufreq.h>
 #include <trace/events/power.h>
 #include <trace/hooks/sched.h>
+#include <linux/sched/mtk_vendor.h>
+
+/* FPSGO follows the frequency schedutil asks for */
+void (*cpufreq_notifier_fp)(int cluster_id, unsigned long freq);
+EXPORT_SYMBOL(cpufreq_notifier_fp);
 
 #define IOWAIT_BOOST_MIN	(SCHED_CAPACITY_SCALE / 8)
 
@@ -30,6 +35,9 @@ struct sugov_policy {
 	raw_spinlock_t		update_lock;	/* For shared policies */
 	u64			last_freq_update_time;
 	s64			freq_update_delay_ns;
+	/* perfmgr overrides of rate_limit_us per direction, 0 = not set */
+	s64			mtk_up_delay_ns;
+	s64			mtk_down_delay_ns;
 	unsigned int		next_freq;
 	unsigned int		cached_raw_freq;
 
@@ -132,6 +140,12 @@ static bool sugov_should_update_freq(struct sugov_policy *sg_policy, u64 time)
 
 	delta_ns = time - sg_policy->last_freq_update_time;
 
+	if (unlikely(sg_policy->mtk_up_delay_ns || sg_policy->mtk_down_delay_ns))
+		return delta_ns >= min(sg_policy->mtk_up_delay_ns ?:
+					       sg_policy->freq_update_delay_ns,
+				       sg_policy->mtk_down_delay_ns ?:
+					       sg_policy->freq_update_delay_ns);
+
 	return delta_ns >= sg_policy->freq_update_delay_ns;
 }
 
@@ -157,10 +171,22 @@ static bool sugov_update_next_freq(struct sugov_policy *sg_policy, u64 time,
 				&next_freq, delta_ns);
 		if (sg_policy->next_freq == next_freq)
 			return false;
+		if ((next_freq > sg_policy->next_freq &&
+		     delta_ns < sg_policy->mtk_up_delay_ns) ||
+		    (next_freq < sg_policy->next_freq &&
+		     delta_ns < sg_policy->mtk_down_delay_ns)) {
+			/* not applied: do not let get_next_freq() cache it */
+			sg_policy->cached_raw_freq = 0;
+			return false;
+		}
 	}
 
 	sg_policy->next_freq = next_freq;
 	sg_policy->last_freq_update_time = time;
+
+	if (cpufreq_notifier_fp)
+		cpufreq_notifier_fp(topology_physical_package_id(
+					    sg_policy->policy->cpu), next_freq);
 
 	return true;
 }
@@ -691,6 +717,63 @@ static struct kobj_type sugov_tunables_ktype = {
 /********************** cpufreq governor interface *********************/
 
 struct cpufreq_governor schedutil_gov;
+
+static int mtk_set_policy_rate_limit(struct cpufreq_policy *policy,
+				     unsigned int rate_limit_us, bool up)
+{
+	struct sugov_policy *sg_policy;
+	int ret = 0;
+
+	down_write(&policy->rwsem);
+	if (policy->governor != &schedutil_gov || !policy->governor_data) {
+		ret = -ENOENT;
+	} else {
+		sg_policy = policy->governor_data;
+		if (up)
+			sg_policy->mtk_up_delay_ns =
+				(s64)rate_limit_us * NSEC_PER_USEC;
+		else
+			sg_policy->mtk_down_delay_ns =
+				(s64)rate_limit_us * NSEC_PER_USEC;
+	}
+	up_write(&policy->rwsem);
+
+	return ret;
+}
+
+/* With one global set of tunables, @cpu names them all (as on 4.14) */
+static int mtk_set_rate_limit(int cpu, unsigned int rate_limit_us, bool up)
+{
+	struct cpufreq_policy *policy;
+	int i, ret = -EINVAL;
+
+	for_each_possible_cpu(i) {
+		if (have_governor_per_policy() && i != cpu)
+			continue;
+		policy = cpufreq_cpu_get(i);
+		if (!policy)
+			continue;
+		if (have_governor_per_policy() ||
+		    i == cpumask_first(policy->related_cpus))
+			ret = mtk_set_policy_rate_limit(policy, rate_limit_us,
+							up);
+		cpufreq_cpu_put(policy);
+	}
+
+	return ret;
+}
+
+int schedutil_set_down_rate_limit_us(int cpu, unsigned int rate_limit_us)
+{
+	return mtk_set_rate_limit(cpu, rate_limit_us, false);
+}
+EXPORT_SYMBOL(schedutil_set_down_rate_limit_us);
+
+int schedutil_set_up_rate_limit_us(int cpu, unsigned int rate_limit_us)
+{
+	return mtk_set_rate_limit(cpu, rate_limit_us, true);
+}
+EXPORT_SYMBOL(schedutil_set_up_rate_limit_us);
 
 static struct sugov_policy *sugov_policy_alloc(struct cpufreq_policy *policy)
 {

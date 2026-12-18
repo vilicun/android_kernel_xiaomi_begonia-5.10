@@ -1862,6 +1862,15 @@ config RTC_DRV_MT2712
 	  This drive can also be built as a module. If so, the module
 	  will be called rtc-mt2712.
 
+config RTC_DRV_MT6358
+	tristate "MediaTek MT6357/MT6358/MT6359 PMIC RTC (vendor)"
+	depends on MFD_MT6397 && MEDIATEK_SOLUTION
+	select IRQ_DOMAIN
+	help
+	  Xiaomi/MediaTek RTC driver for begonia, with power-off alarm
+	  support. Do not enable together with RTC_DRV_MT6397: both claim
+	  the mediatek,mt6359-rtc node.
+
 config RTC_DRV_MT6397
 	tristate "MediaTek PMIC based RTC"
 	depends on MFD_MT6397 || COMPILE_TEST

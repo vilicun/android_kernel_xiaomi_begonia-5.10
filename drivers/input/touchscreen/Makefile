@@ -112,3 +112,13 @@ obj-$(CONFIG_TOUCHSCREEN_ROHM_BU21023)	+= rohm_bu21023.o
 obj-$(CONFIG_TOUCHSCREEN_RASPBERRYPI_FW)	+= raspberrypi-ts.o
 obj-$(CONFIG_TOUCHSCREEN_IQS5XX)	+= iqs5xx.o
 obj-$(CONFIG_TOUCHSCREEN_ZINITIX)	+= zinitix.o
+obj-$(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)	+= xiaomi/
+obj-$(CONFIG_XIAOMI_SPI_TOUCH)		+= xiaomi-spi-tp/
+obj-$(CONFIG_TOUCHSCREEN_NT36xxx_HOSTDL_SPI)	+= NT36672A/
+obj-$(CONFIG_TOUCHSCREEN_FTS)		+= fts8719/
+obj-$(CONFIG_TOUCHSCREEN_MTK)		+= mediatek/
+obj-$(CONFIG_TOUCHSCREEN_NT36xxx_HOSTDL_SPI_G7) += NT36672A_G7/
+
+# Vendor touch drivers selected by name
+TOUCH_LISTS := $(subst ",,$(CONFIG_TOUCHSCREEN_MTK_TOUCH))
+obj-y += $(foreach TOUCH,$(TOUCH_LISTS),$(TOUCH)/)

@@ -107,3 +107,10 @@ config PROC_PID_ARCH_STATUS
 config PROC_CPU_RESCTRL
 	def_bool n
 	depends on PROC_FS
+
+config PROC_BEGONIA_CMDLINE
+	bool "Patch /proc/cmdline for begonia"
+	depends on PROC_FS
+	help
+	  Append the begonia hardware SKU to /proc/cmdline on every variant
+	  other than the Indian one.

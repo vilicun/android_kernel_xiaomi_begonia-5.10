@@ -221,6 +221,23 @@ config VIDEO_MEDIATEK_JPEG
 	  To compile this driver as a module, choose M here: the
 	  module will be called mtk-jpeg
 
+config VIDEO_MEDIATEK_VCU
+	tristate "Mediatek Video Communication Unit (vendor, MT6785)"
+	depends on VIDEO_DEV && VIDEO_V4L2
+	depends on ARCH_MEDIATEK
+	help
+	  Vendor driver that lets the userspace video daemon (vpud) run the
+	  codec firmware. Selects the vendor variant of the video codec driver.
+
+config VIDEO_MEDIATEK_VCU_WO_FUSE
+	bool "Mediatek VCU without efuse check"
+	depends on VIDEO_MEDIATEK_VCU
+
+config VB2_MEDIATEK_DMA_CONTIG
+	bool "Mediatek videobuf2 dma-contig memory ops"
+	depends on VIDEO_MEDIATEK_VCODEC
+	select VIDEOBUF2_DMA_CONTIG
+
 config VIDEO_MEDIATEK_VPU
 	tristate "Mediatek Video Processor Unit"
 	depends on VIDEO_DEV && VIDEO_V4L2
@@ -255,7 +272,7 @@ config VIDEO_MEDIATEK_VCODEC
 	depends on MTK_IOMMU || COMPILE_TEST
 	depends on VIDEO_DEV && VIDEO_V4L2
 	depends on ARCH_MEDIATEK || COMPILE_TEST
-	depends on VIDEO_MEDIATEK_VPU || MTK_SCP
+	depends on VIDEO_MEDIATEK_VPU || MTK_SCP || VIDEO_MEDIATEK_VCU
 	# The two following lines ensure we have the same state ("m" or "y") as
 	# our dependencies, to avoid missing symbols during link.
 	depends on VIDEO_MEDIATEK_VPU || !VIDEO_MEDIATEK_VPU

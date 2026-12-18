@@ -1335,4 +1335,19 @@ config TOUCHSCREEN_ZINITIX
 	  To compile this driver as a module, choose M here: the
 	  module will be called zinitix.
 
+source "drivers/input/touchscreen/xiaomi/Kconfig"
+config TOUCHSCREEN_MTK_TOUCH
+	string "Touch IC name for Mediatek package"
+	help
+	  Space separated list of touch driver directories to build,
+	  for example "GT9886 GT1151".
+
+source "drivers/input/touchscreen/GT9886/Kconfig"
+
+source "drivers/input/touchscreen/mediatek/Kconfig"
+source "drivers/input/touchscreen/NT36672A_G7/Kconfig"
+source "drivers/input/touchscreen/xiaomi-spi-tp/Kconfig"
+source "drivers/input/touchscreen/NT36672A/Kconfig"
+source "drivers/input/touchscreen/fts8719/Kconfig"
+
 endif

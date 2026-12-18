@@ -6,6 +6,7 @@
  * Author: Matthias Brugger <matthias.bgg@gmail.com>
  */
 #include <linux/clk.h>
+#include <linux/delay.h>
 #include <linux/io.h>
 #include <linux/module.h>
 #include <linux/of_irq.h>
@@ -615,6 +616,140 @@ static int mtk8250_remove(struct platform_device *pdev)
 
 	return 0;
 }
+
+#ifdef CONFIG_MTK_PLATFORM
+/*
+ * MediaTek SPM suspend and deep idle put the UARTs to sleep by hand and
+ * restore the console registers afterwards (same sequence as the 4.14 vendor
+ * driver). Called with interrupts off.
+ */
+#define MTK_UART_SLEEP_EN	0x12
+#define MTK_UART_FCR_RD		0x17
+#define MTK_UART_RX_SEL		0x24
+#define MTK_UART_SLEEP_REQ	0x2d
+#define MTK_UART_SLEEP_ACK	0x2e
+#define MTK_UART_WAIT_ACK_TIMES	50
+
+static struct platform_driver mtk8250_platform_driver;
+
+static struct uart_8250_port *mtk8250_active_port(int line)
+{
+	struct uart_8250_port *up = serial8250_get_port(line);
+	struct device *dev = up->port.dev;
+
+	if (!dev || dev->driver != &mtk8250_platform_driver.driver ||
+	    pm_runtime_status_suspended(dev))
+		return NULL;
+	return up;
+}
+
+static int mtk8250_set_sleep(bool sleep)
+{
+	struct uart_8250_port *up;
+	int line, i = 0;
+	u32 req;
+
+	for (line = 0; line < CONFIG_SERIAL_8250_NR_UARTS; line++) {
+		up = mtk8250_active_port(line);
+		if (!up)
+			continue;
+
+		req = serial_in(up, MTK_UART_SLEEP_REQ);
+		serial_out(up, MTK_UART_SLEEP_REQ, sleep ? req | 1 : req & ~1);
+
+		/* bit 0 of ACK is set while the UART is asleep */
+		while (!!(serial_in(up, MTK_UART_SLEEP_ACK) & 1) != sleep) {
+			if (i++ >= MTK_UART_WAIT_ACK_TIMES) {
+				serial_out(up, MTK_UART_SLEEP_REQ, req);
+				return -EBUSY;
+			}
+			udelay(10);
+		}
+	}
+	return 0;
+}
+
+int mtk8250_request_to_sleep(void)
+{
+	return mtk8250_set_sleep(true);
+}
+
+int mtk8250_request_to_wakeup(void)
+{
+	return mtk8250_set_sleep(false);
+}
+
+/* registers that read and write back at the same offset */
+static const u8 mtk8250_saved_regs[] = {
+	MTK_UART_HIGHS, MTK_UART_FRACDIV_L, MTK_UART_FRACDIV_M,
+	MTK_UART_SAMPLE_COUNT, MTK_UART_SAMPLE_POINT, 0x0f /* guard */,
+	UART_MCR, UART_IER, UART_SCR, MTK_UART_ESCAPE_DAT,
+	MTK_UART_SLEEP_EN, MTK_UART_ESCAPE_EN, MTK_UART_DMA_EN,
+	MTK_UART_RXTRI_AD, MTK_UART_RX_SEL,
+};
+
+static struct mtk8250_saved {
+	bool valid;
+	u32 lcr, efr, fcr, dll, dlm;
+	u32 regs[ARRAY_SIZE(mtk8250_saved_regs)];
+} mtk8250_saved[CONFIG_SERIAL_8250_NR_UARTS];
+
+void mtk8250_backup_dev(void)
+{
+	struct mtk8250_saved *s;
+	struct uart_8250_port *up;
+	unsigned long flags;
+	int line, i;
+
+	for (line = 0; line < CONFIG_SERIAL_8250_NR_UARTS; line++) {
+		s = &mtk8250_saved[line];
+		up = mtk8250_active_port(line);
+		if (!up || !uart_console(&up->port))
+			continue;
+
+		spin_lock_irqsave(&up->port.lock, flags);
+		s->lcr = serial_in(up, UART_LCR);
+		serial_out(up, UART_LCR, UART_LCR_CONF_MODE_B);
+		s->efr = serial_in(up, MTK_UART_EFR);
+		serial_out(up, UART_LCR, s->lcr | UART_LCR_DLAB);
+		s->dll = serial_in(up, UART_DLL);
+		s->dlm = serial_in(up, UART_DLM);
+		serial_out(up, UART_LCR, s->lcr);
+		s->fcr = serial_in(up, MTK_UART_FCR_RD);
+		for (i = 0; i < ARRAY_SIZE(mtk8250_saved_regs); i++)
+			s->regs[i] = serial_in(up, mtk8250_saved_regs[i]);
+		s->valid = true;
+		spin_unlock_irqrestore(&up->port.lock, flags);
+	}
+}
+
+void mtk8250_restore_dev(void)
+{
+	struct mtk8250_saved *s;
+	struct uart_8250_port *up;
+	unsigned long flags;
+	int line, i;
+
+	for (line = 0; line < CONFIG_SERIAL_8250_NR_UARTS; line++) {
+		s = &mtk8250_saved[line];
+		up = mtk8250_active_port(line);
+		if (!up || !s->valid)
+			continue;
+
+		spin_lock_irqsave(&up->port.lock, flags);
+		serial_out(up, UART_LCR, UART_LCR_CONF_MODE_B);
+		serial_out(up, MTK_UART_EFR, s->efr);
+		serial_out(up, UART_LCR, s->lcr | UART_LCR_DLAB);
+		serial_out(up, UART_DLL, s->dll);
+		serial_out(up, UART_DLM, s->dlm);
+		serial_out(up, UART_LCR, s->lcr);
+		serial_out(up, UART_FCR, s->fcr);
+		for (i = 0; i < ARRAY_SIZE(mtk8250_saved_regs); i++)
+			serial_out(up, mtk8250_saved_regs[i], s->regs[i]);
+		spin_unlock_irqrestore(&up->port.lock, flags);
+	}
+}
+#endif /* CONFIG_MTK_PLATFORM */
 
 static int __maybe_unused mtk8250_suspend(struct device *dev)
 {

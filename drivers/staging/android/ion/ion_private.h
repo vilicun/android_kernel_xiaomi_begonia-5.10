@@ -55,4 +55,14 @@ extern int ion_heap_cleanup(struct ion_heap *heap);
 
 u64 ion_get_total_heap_bytes(void);
 
+/* the buffer behind a dma-buf that ION exported, else NULL */
+struct ion_buffer *ion_dmabuf_buffer(struct dma_buf *dmabuf);
+
+/* MediaTek 4.14 userspace ABI, mtk/pox_ion_user.c */
+int pox_ion_open(struct inode *inode, struct file *file);
+int pox_ion_close(struct inode *inode, struct file *file);
+long pox_ion_ioctl(struct file *file, unsigned int cmd, unsigned long arg);
+long pox_ion_compat_ioctl(struct file *file, unsigned int cmd,
+			  unsigned long arg);
+
 #endif /* _ION_PRIVATE_H */

@@ -70,4 +70,10 @@ obj-$(CONFIG_COMMON_CLK_MT8183_VENCSYS) += clk-mt8183-venc.o
 obj-$(CONFIG_COMMON_CLK_MT8516) += clk-mt8516.o
 obj-$(CONFIG_COMMON_CLK_MT8516_AUDSYS) += clk-mt8516-aud.o
 
-obj-$(CONFIG_COMMON_CLK_MT6785) += clk-mt6785.o
+obj-$(CONFIG_COMMON_CLK_MT6785) += clk-mt6785.o clk-mt6785-pg.o clk-mtk-v1.o \
+				   clkdbg.o clkdbg-mt6785.o clkchk.o clkchk-mt6785.o
+ifeq ($(CONFIG_COMMON_CLK_MT6785),y)
+# power domains and clock debugging from 4.14 use the vendor mt-plat headers
+CFLAGS_clkdbg-mt6785.o += -I$(srctree)/drivers/misc/mediatek/include \
+			  -I$(srctree)/drivers/misc/mediatek/include/mt-plat
+endif

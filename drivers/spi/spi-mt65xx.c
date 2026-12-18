@@ -911,3 +911,21 @@ MODULE_DESCRIPTION("MTK SPI Controller driver");
 MODULE_AUTHOR("Leilk Liu <leilk.liu@mediatek.com>");
 MODULE_LICENSE("GPL v2");
 MODULE_ALIAS("platform:mtk-spi");
+
+/* the fingerprint drivers gate the controller clock themselves */
+void mt_spi_enable_master_clk(struct spi_device *spi)
+{
+	struct mtk_spi *mdata = spi_master_get_devdata(spi->master);
+
+	if (clk_prepare_enable(mdata->spi_clk))
+		dev_err(&spi->dev, "failed to enable the SPI clock\n");
+}
+EXPORT_SYMBOL(mt_spi_enable_master_clk);
+
+void mt_spi_disable_master_clk(struct spi_device *spi)
+{
+	struct mtk_spi *mdata = spi_master_get_devdata(spi->master);
+
+	clk_disable_unprepare(mdata->spi_clk);
+}
+EXPORT_SYMBOL(mt_spi_disable_master_clk);

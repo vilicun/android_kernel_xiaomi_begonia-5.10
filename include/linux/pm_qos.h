@@ -42,6 +42,7 @@ enum pm_qos_type {
 	PM_QOS_UNITIALIZED,
 	PM_QOS_MAX,		/* return the largest value */
 	PM_QOS_MIN,		/* return the smallest value */
+	PM_QOS_SUM,		/* return the sum */
 };
 
 /*
@@ -316,5 +317,7 @@ int freq_qos_add_notifier(struct freq_constraints *qos,
 int freq_qos_remove_notifier(struct freq_constraints *qos,
 			     enum freq_qos_req_type type,
 			     struct notifier_block *notifier);
+
+#include <linux/pm_qos_mtk.h>
 
 #endif

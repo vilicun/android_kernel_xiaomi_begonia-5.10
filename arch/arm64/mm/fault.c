@@ -120,7 +120,8 @@ static inline unsigned long mm_to_pgd_phys(struct mm_struct *mm)
 /*
  * Dump out the page tables associated with 'addr' in the currently active mm.
  */
-static void show_pte(unsigned long addr)
+/* not static: the MediaTek M4U driver dumps user mappings with it */
+void show_pte(unsigned long addr)
 {
 	struct mm_struct *mm;
 	unsigned long flags;

@@ -613,3 +613,14 @@ obj-$(CONFIG_SND_SOC_MAX9877)	+= snd-soc-max9877.o
 obj-$(CONFIG_SND_SOC_MAX98504)	+= snd-soc-max98504.o
 obj-$(CONFIG_SND_SOC_SIMPLE_AMPLIFIER)	+= snd-soc-simple-amplifier.o
 obj-$(CONFIG_SND_SOC_TPA6130A2)	+= snd-soc-tpa6130a2.o
+
+# begonia speaker amplifier
+obj-$(CONFIG_SND_SOC_TFA9874)	+= tfa98xx/
+
+# the vendor MT6359 codec needs the accessory detect headers
+ifdef CONFIG_SND_SOC_MT6359
+CFLAGS_mt6359.o += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(subst ",,$(CONFIG_MTK_PLATFORM))/include
+CFLAGS_mt6359.o += -I$(srctree)/drivers/misc/mediatek/accdet/mt6359
+CFLAGS_mt6359.o += -I$(srctree)/drivers/misc/mediatek/include
+CFLAGS_mt6359.o += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+endif

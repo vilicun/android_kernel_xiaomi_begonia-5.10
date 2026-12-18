@@ -1106,3 +1106,4 @@ config MMC_OWL
 
 config MMC_SDHCI_EXTERNAL_DMA
 	bool
+source "drivers/mmc/host/mediatek/Kconfig"

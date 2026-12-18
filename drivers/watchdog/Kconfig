@@ -2165,4 +2165,6 @@ config USBPCWATCHDOG
 
 	  Most people will say N.
 
+source "drivers/watchdog/mediatek/Kconfig"
+
 endif # WATCHDOG

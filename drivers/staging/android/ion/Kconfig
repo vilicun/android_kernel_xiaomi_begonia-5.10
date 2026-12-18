@@ -12,3 +12,7 @@ menuconfig ION
 	  say N here.
 
 source "drivers/staging/android/ion/heaps/Kconfig"
+
+config MTK_ION
+	bool "MediaTek ION support for the display and multimedia drivers"
+	depends on ION

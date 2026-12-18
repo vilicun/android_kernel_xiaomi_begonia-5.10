@@ -117,3 +117,11 @@ config ARM_QCOM_SPM_CPUIDLE
 	  The Subsystem Power Manager (SPM) controls low power modes for the
 	  CPU and L2 cores. It interface with various system drivers to put
 	  the cores in low power modes.
+
+config ARM_MTK_CPUIDLE
+	bool "CPU idle driver for MediaTek processors (vendor MCDI)"
+	depends on ARCH_MEDIATEK && ARM64 && MEDIATEK_SOLUTION
+	depends on !ARM_PSCI_CPUIDLE
+	select CPU_IDLE_MULTIPLE_DRIVERS
+	help
+	  Registers the MT6785 MCDI idle states with cpuidle.

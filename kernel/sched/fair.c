@@ -23,6 +23,7 @@
 #include "sched.h"
 
 #include <trace/hooks/sched.h>
+#include <linux/sched/mtk_vendor.h>
 
 /*
  * Targeted preemption latency for CPU-bound tasks:
@@ -115,7 +116,15 @@ int __weak arch_asym_cpu_priority(int cpu)
  *
  * (default: ~20%)
  */
-#define fits_capacity(cap, max)	((cap) * 1280 < (max) * 1024)
+/* 1280 = 20% headroom; FPSGO lowers it while it paces a game (mtk_vendor.h) */
+unsigned int mtk_capacity_margin = 1280;
+#define fits_capacity(cap, max)	\
+	((cap) * READ_ONCE(mtk_capacity_margin) < (max) * 1024)
+
+/* vendor sysctls; the defaults leave CFS as it is */
+unsigned int sysctl_sched_sync_hint_enable = 1;
+unsigned int sysctl_sched_isolation_hint_enable = 1;
+int mtk_sched_lb_type = SCHED_HYBRID_LB;
 
 /*
  * The margin used when comparing CPU capacities.
@@ -7076,7 +7085,8 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag, int wake_f
 	int cpu = smp_processor_id();
 	int new_cpu = prev_cpu;
 	int want_affine = 0;
-	int sync = (wake_flags & WF_SYNC) && !(current->flags & PF_EXITING);
+	int sync = (wake_flags & WF_SYNC) && !(current->flags & PF_EXITING) &&
+		   sysctl_sched_sync_hint_enable;
 	int target_cpu = -1;
 
 	if (trace_android_rvh_select_task_rq_fair_enabled() &&
@@ -7090,7 +7100,9 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int sd_flag, int wake_f
 	if (sd_flag & SD_BALANCE_WAKE) {
 		record_wakee(p);
 
-		if (sched_energy_enabled()) {
+		/* "sched boost all" turns energy-aware placement off */
+		if (sched_energy_enabled() &&
+		    mtk_sched_lb_type != SCHED_HMP_LB) {
 			new_cpu = find_energy_efficient_cpu(p, prev_cpu, sync);
 			if (new_cpu >= 0)
 				return new_cpu;

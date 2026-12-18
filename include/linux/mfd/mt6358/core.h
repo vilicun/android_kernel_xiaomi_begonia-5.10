@@ -25,6 +25,7 @@ struct pmic_irq_data {
 	unsigned short top_int_status_reg;
 	bool *enable_hwirq;
 	bool *cache_hwirq;
+	const struct irq_top_t *pmic_ints;
 };
 
 enum mt6358_irq_top_status_shift {
@@ -154,5 +155,9 @@ enum mt6358_irq_numbers {
 	.sta_reg_shift = 0x2,	\
 	.top_offset = MT6358_##sp##_TOP,	\
 }
+
+struct device;
+unsigned int mt6358_irq_get_virq(struct device *dev, unsigned int hwirq);
+const char *mt6358_irq_get_name(struct device *dev, unsigned int hwirq);
 
 #endif /* __MFD_MT6358_CORE_H__ */

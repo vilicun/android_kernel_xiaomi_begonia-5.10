@@ -13,6 +13,7 @@
 #include <linux/platform_device.h>
 #include <linux/io.h>
 #include <linux/module.h>
+#include <linux/of_address.h>
 #include <linux/of_irq.h>
 
 #include "mtk-eint.h"
@@ -376,8 +377,19 @@ int mtk_build_eint(struct mtk_pinctrl *hw, struct platform_device *pdev)
 
 	hw->eint->base = devm_platform_ioremap_resource_byname(pdev, "eint");
 	if (IS_ERR(hw->eint->base)) {
-		ret = PTR_ERR(hw->eint->base);
-		goto err_free_eint;
+		struct device_node *eint_np = of_parse_phandle(np, "reg_base_eint", 0);
+
+		if (eint_np) {
+			hw->eint->base = of_iomap(eint_np, 0);
+			of_node_put(eint_np);
+			if (!hw->eint->base) {
+				ret = -ENOMEM;
+				goto err_free_eint;
+			}
+		} else {
+			ret = PTR_ERR(hw->eint->base);
+			goto err_free_eint;
+		}
 	}
 
 	hw->eint->irq = irq_of_parse_and_map(np, 0);

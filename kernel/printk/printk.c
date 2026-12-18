@@ -1887,6 +1887,11 @@ static int console_trylock_spinning(void)
  * log_buf[start] to log_buf[end - 1].
  * The console_lock must be held.
  */
+#ifdef CONFIG_MTK_PRINTK_UART_CONSOLE
+/* drivers/misc/mediatek/mtprintk: false while UART logging is switched off */
+bool mt_get_uartlog_status(void);
+#endif
+
 static void call_console_drivers(const char *ext_text, size_t ext_len,
 				 const char *text, size_t len)
 {
@@ -1907,6 +1912,10 @@ static void call_console_drivers(const char *ext_text, size_t ext_len,
 	}
 
 	for_each_console(con) {
+#ifdef CONFIG_MTK_PRINTK_UART_CONSOLE
+		if (!mt_get_uartlog_status() && (con->flags & CON_CONSDEV))
+			continue;
+#endif
 		if (exclusive_console && con != exclusive_console)
 			continue;
 		if (!(con->flags & CON_ENABLED))
@@ -2453,6 +2462,10 @@ void console_unlock(void)
 	bool do_cond_resched, retry;
 	struct printk_info info;
 	struct printk_record r;
+#ifdef CONFIG_CONSOLE_LOCK_DURATION_DETECT
+	u64 lock_start = local_clock();
+	u64 lock_held = 0;
+#endif
 
 	if (console_suspended) {
 		up_console_sem();
@@ -2499,6 +2512,18 @@ again:
 skip:
 		if (!prb_read_valid(prb, console_seq, &r))
 			break;
+
+#ifdef CONFIG_CONSOLE_LOCK_DURATION_DETECT
+		/*
+		 * Give the lock up after two seconds of writing; the rest goes
+		 * out with the next flush. A panic flush is never cut short.
+		 */
+		if (!oops_in_progress &&
+		    local_clock() - lock_start > 2ULL * NSEC_PER_SEC) {
+			lock_held = local_clock() - lock_start;
+			break;
+		}
+#endif
 
 		if (console_seq != r.info->seq) {
 			console_dropped += r.info->seq - console_seq;
@@ -2580,6 +2605,16 @@ skip:
 	retry = prb_read_valid(prb, console_seq, NULL);
 	raw_spin_unlock(&logbuf_lock);
 	printk_safe_exit_irqrestore(flags);
+
+#ifdef CONFIG_CONSOLE_LOCK_DURATION_DETECT
+	if (lock_held) {
+		printk_deferred(KERN_WARNING
+				"console_unlock: cpu%d held the console %llu ms\n",
+				raw_smp_processor_id(),
+				div_u64(lock_held, NSEC_PER_MSEC));
+		return;
+	}
+#endif
 
 	if (retry && console_trylock())
 		goto again;
