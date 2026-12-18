@@ -371,24 +371,6 @@ static int mtu3_probe(struct platform_device *pdev)
 	platform_set_drvdata(pdev, ssusb);
 	ssusb->dev = dev;
 
-	/*
-	 * The MT6785 vendor device tree maps "mac" as 0x3000 bytes, which also
-	 * covers "ippc" (0x11203e00). Claiming both then fails with -EBUSY and
-	 * the gadget never starts. Stop "mac" right before "ippc", as mainline does.
-	 */
-	{
-		struct resource *mac = platform_get_resource_byname(pdev,
-						IORESOURCE_MEM, "mac");
-		struct resource *ippc = platform_get_resource_byname(pdev,
-						IORESOURCE_MEM, "ippc");
-
-		if (mac && ippc && mac->start < ippc->start &&
-		    mac->end >= ippc->start) {
-			dev_info(dev, "clipping mac %pR before ippc %pR\n", mac, ippc);
-			mac->end = ippc->start - 1;
-		}
-	}
-
 	ret = get_ssusb_rscs(pdev, ssusb);
 	if (ret)
 		return ret;
