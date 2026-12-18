@@ -12,7 +12,6 @@
 #include <linux/export.h>
 #include <sound/core.h>
 #include <sound/control.h>
-#include <linux/pox_sensors.h>
 #include <sound/tlv.h>
 #include <sound/info.h>
 #include <sound/pcm.h>
@@ -33,34 +32,6 @@
 
 static int fill_silence_frames(struct snd_pcm_substream *substream,
 			       snd_pcm_uframes_t off, snd_pcm_uframes_t frames);
-
-#ifdef CONFIG_POX_SENSORS
-static int pox_silence_capture(struct snd_pcm_runtime *runtime, void *data,
-			       bool interleaved, snd_pcm_uframes_t offset,
-			       snd_pcm_uframes_t frames)
-{
-	unsigned int ch;
-
-	if (interleaved) {
-		if (clear_user((char __user *)data +
-			       frames_to_bytes(runtime, offset),
-			       frames_to_bytes(runtime, frames)))
-			return -EFAULT;
-		return 0;
-	}
-	for (ch = 0; ch < runtime->channels; ch++) {
-		void __user *buf;
-
-		if (get_user(buf, (void __user * __user *)data + ch))
-			return -EFAULT;
-		if (buf && clear_user((char __user *)buf +
-				      samples_to_bytes(runtime, offset),
-				      samples_to_bytes(runtime, frames)))
-			return -EFAULT;
-	}
-	return 0;
-}
-#endif
 
 /*
  * fill ring buffer with silence
@@ -2259,12 +2230,6 @@ snd_pcm_sframes_t __snd_pcm_lib_xfer(struct snd_pcm_substream *substream,
 		snd_pcm_stream_unlock_irq(substream);
 		err = writer(substream, appl_ofs, data, offset, frames,
 			     transfer);
-#ifdef CONFIG_POX_SENSORS
-		if (!err && !is_playback && !in_kernel && data &&
-		    pox_mic_blocked())
-			err = pox_silence_capture(runtime, data, interleaved,
-						  offset, frames);
-#endif
 		snd_pcm_stream_lock_irq(substream);
 		atomic_dec(&runtime->buffer_accessing);
 		if (err < 0)
