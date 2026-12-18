@@ -45,6 +45,15 @@ To check archived records offline without a device, run
 
 Use the attempt's `before` and `pstore` directories under `boot-attempt-logs`. The checker compares all console slots by content, including `console-ramoops-2`. Exit 3 means no changed console with a single matching build banner was found. A changed matching record identifies the build but cannot prove a particular attempt or a successful Android boot.
 
+Different ZIPs can use the same kernel build with different appended device
+trees. To also verify the complete installed payload, add
+`--boot-readback BOOT_IMAGE` with a saved local boot-partition readback from
+the same attempt. A matching readback proves the saved image contains those
+bytes; it does not prove the bootloader used that device tree or that Android
+booted.
+
+Run the host-only regression tests with `python3 scripts/begonia-pstore-test.py`.
+
 ## Build (Arch Linux, LLVM)
 
     make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 begonia_stage39_defconfig
