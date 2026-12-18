@@ -119,6 +119,29 @@ long mmprofile_log_meta_yuv_bitmap(mmp_event event, enum mmp_log_type type,
 }
 EXPORT_SYMBOL(mmprofile_log_meta_yuv_bitmap);
 
+void mmprofile_enable_ftrace_event(mmp_event event, long enable, long ftrace)
+{
+}
+EXPORT_SYMBOL(mmprofile_enable_ftrace_event);
+
+void mmprofile_enable_ftrace_event_recursive(mmp_event event, long enable,
+					     long ftrace)
+{
+}
+EXPORT_SYMBOL(mmprofile_enable_ftrace_event_recursive);
+
+unsigned int mmprofile_get_dump_size(void)
+{
+	return 0;
+}
+
+void mmprofile_get_dump_buffer(unsigned int start, unsigned long *addr,
+			       unsigned int *size)
+{
+	*addr = 0;
+	*size = 0;
+}
+
 /* Exposed APIs end */
 
 /* Driver specific begin */
