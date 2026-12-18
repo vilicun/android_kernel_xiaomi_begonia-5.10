@@ -135,4 +135,4 @@ obj-y += $(AUDIO_PLATFORM)/
 subdir-ccflags-y += -I$(src)/$(AUDIO_PLATFORM)
 endif
 
-subdir-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+subdir-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h

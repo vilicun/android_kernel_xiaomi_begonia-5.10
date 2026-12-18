@@ -622,5 +622,5 @@ ifdef CONFIG_SND_SOC_MT6359
 CFLAGS_mt6359.o += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(subst ",,$(CONFIG_MTK_PLATFORM))/include
 CFLAGS_mt6359.o += -I$(srctree)/drivers/misc/mediatek/accdet/mt6359
 CFLAGS_mt6359.o += -I$(srctree)/drivers/misc/mediatek/include
-CFLAGS_mt6359.o += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+CFLAGS_mt6359.o += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h
 endif
