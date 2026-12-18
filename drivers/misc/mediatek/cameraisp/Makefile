@@ -12,7 +12,7 @@
 #
 
 # the 4.14 ION client API the camera and CCU drivers are written for
-obj-y += ion_legacy.o
+obj-$(CONFIG_ION) += ion_legacy.o
 CFLAGS_ion_legacy.o += -I$(srctree)/drivers/staging/android/ion \
 	-I$(srctree)/drivers/staging/android/ion/mtk \
 	-I$(srctree)/drivers/misc/mediatek/m4u/mt6785

@@ -11,7 +11,10 @@
 # GNU General Public License for more details.
 #
 
-obj-y += $(subst ",,$(CONFIG_MTK_PLATFORM))/
+m4u-platform := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ifneq ($(m4u-platform),)
+obj-y += $(m4u-platform)/
+endif
 
 obj-$(CONFIG_MACH_MT6739) += 2.0/
 obj-$(CONFIG_MACH_MT6765) += 2.0/

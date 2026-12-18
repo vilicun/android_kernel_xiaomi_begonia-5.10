@@ -96,7 +96,8 @@ ccflags-y += -DPLL_HOPPING_READY
 endif
 
 MMDVFS_PLATFORM_DIR=$(srctree)/drivers/misc/mediatek/mmdvfs/$(MTK_PLATFORM)
-platformdir_exists=$(shell if [ -d $(MMDVFS_PLATFORM_DIR) ]; then echo "y"; else echo "n"; fi;)
+platformdir_exists := $(if $(and $(MTK_PLATFORM), \
+			    $(wildcard $(MMDVFS_PLATFORM_DIR)/Makefile)),y,n)
 
 ifeq ($(CONFIG_MACH_MT6833),y)
 platformdir_exists := n

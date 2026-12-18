@@ -54,10 +54,10 @@ ccflags-y  += -DMTK_SEC_MODEM_NVRAM_ANTI_CLONE
 endif
 
 # always build platform, for power off md
-MTK_PLATFORM_DIR=$(srctree)/drivers/misc/mediatek/ccci_util/$(subst ",,$(CONFIG_MTK_PLATFORM))
-mtkplatform_exist=$(shell if [ -d ${MTK_PLATFORM_DIR} ]; then echo "y"; else echo "n"; fi;)
-ifeq ($(mtkplatform_exist), y)
-obj-y += $(subst ",,$(CONFIG_MTK_PLATFORM))/
+ccci-platform := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ccci-platform-dir := $(srctree)/drivers/misc/mediatek/ccci_util/$(ccci-platform)
+ifneq ($(if $(ccci-platform),$(wildcard $(ccci-platform-dir)/Makefile)),)
+obj-y += $(ccci-platform)/
 endif
 
 endif

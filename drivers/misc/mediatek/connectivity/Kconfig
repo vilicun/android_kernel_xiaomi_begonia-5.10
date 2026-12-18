@@ -344,6 +344,7 @@ config MTK_DHCPV6C_WIFI
 
 config MTK_CONN_LTE_IDC_SUPPORT
 	bool "MediaTek CONN LTE IDC support"
+	depends on MTK_ECCCI_DRIVER
 	select MTK_CONN_MD
 	default n if MTK_COMBO_CHIP_CONSYS_6885
 	default n if MTK_COMBO_CHIP_CONSYS_6893
