@@ -48,6 +48,7 @@ config MTK_RESYM
 
 config MTK_FPSGO_V3
 	bool "Support FPSGO_V3 framework"
+	depends on MEDIATEK_SOLUTION
 	default n
 	help
 	  Support FPSGO_V3 framework for most FPS performance and
