@@ -22,4 +22,4 @@ subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include
 obj-y += mtk_gauge_time_service.o
 
 
-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h

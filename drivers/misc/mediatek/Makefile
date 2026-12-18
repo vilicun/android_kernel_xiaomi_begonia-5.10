@@ -13,11 +13,11 @@
 
 #$(call all-subdir-src-or-makefile)
 export MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
-obj-y += pox_compat.o
-obj-y += pox_trace.o
+obj-y += mtk_vendor_compat.o
+obj-y += mtk_vendor_trace.o
 subdir-ccflags-y +=
 
-subdir-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+subdir-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h
 subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include
 subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include/
 subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/

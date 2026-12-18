@@ -236,7 +236,7 @@ ret_update:
 }
 
 /* 5.10 keeps userspace-style limits as frequency QoS requests */
-static void pox_limit_cluster(struct cpufreq_policy *policy, int cluster,
+static void mtk_limit_cluster(struct cpufreq_policy *policy, int cluster,
 			      int min, int max)
 {
 	static struct freq_qos_request lo[NR_CPUS], hi[NR_CPUS];
@@ -275,7 +275,7 @@ int perfmgr_common_userlimit_cpu_freq(unsigned int cluster_num, struct ppm_limit
 		policy[i] = cpufreq_cpu_get(
 			cpumask_first(cpus_mask));
 
-		pox_limit_cluster(policy[i], i,
+		mtk_limit_cluster(policy[i], i,
 			final_freq[i].min == -1 ?
 				policy[i]->cpuinfo.min_freq : final_freq[i].min,
 			final_freq[i].max == -1 ?

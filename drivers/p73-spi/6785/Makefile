@@ -7,4 +7,4 @@ obj-$(CONFIG_NXP_P73_DEVICES)		+= p73.o
 ccflags-$(CONFIG_NXP_P73_DEVICES_DEBUG) := -DDEBUG
 
 
-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h

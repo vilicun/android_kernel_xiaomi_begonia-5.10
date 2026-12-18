@@ -3,7 +3,7 @@
 
 MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
 
-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h
 ccflags-y += -I$(srctree)/drivers/devfreq
 ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/$(MTK_PLATFORM)/
 ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include/

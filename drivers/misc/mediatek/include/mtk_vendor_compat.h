@@ -4,8 +4,8 @@
  * for the whole drivers/misc/mediatek tree and restores the plain renames that
  * 5.10 made, so that only real behaviour changes need editing in the drivers.
  */
-#ifndef POX_VENDOR_COMPAT_H
-#define POX_VENDOR_COMPAT_H
+#ifndef MTK_VENDOR_COMPAT_H
+#define MTK_VENDOR_COMPAT_H
 #ifndef __ASSEMBLY__
 
 #include <linux/io.h>
@@ -90,9 +90,9 @@ static inline void wakeup_source_trash(struct wakeup_source *ws)
 }
 
 #include <linux/timer.h>
-void pox_setup_timer(struct timer_list *t, void (*fn)(unsigned long), unsigned long data);
+void mtk_setup_timer(struct timer_list *t, void (*fn)(unsigned long), unsigned long data);
 #define setup_timer(t, fn, data) \
-	pox_setup_timer(t, (void (*)(unsigned long))(fn), (unsigned long)(data))
+	mtk_setup_timer(t, (void (*)(unsigned long))(fn), (unsigned long)(data))
 
 #define get_ds()			KERNEL_DS
 #define dma_zalloc_coherent(d, s, h, g)	dma_alloc_coherent(d, s, h, g)
@@ -108,26 +108,26 @@ void pox_setup_timer(struct timer_list *t, void (*fn)(unsigned long), unsigned l
 #define rtc_device_register(name, dev, ops, owner) \
 	devm_rtc_device_register(dev, name, ops, owner)
 
-/* 4.14 arm64 cluster helpers, rebuilt on the 5.10 topology (pox_compat.c) */
+/* 4.14 arm64 cluster helpers, rebuilt on the 5.10 topology (mtk_vendor_compat.c) */
 #include <linux/cpumask.h>
 int arch_get_nr_clusters(void);
 int arch_get_cluster_id(unsigned int cpu);
 void arch_get_cluster_cpus(struct cpumask *cpus, int cluster_id);
 
-void pox_setup_deferrable_timer(struct timer_list *t, void (*fn)(unsigned long),
+void mtk_setup_deferrable_timer(struct timer_list *t, void (*fn)(unsigned long),
 				unsigned long data);
 #define setup_deferrable_timer(t, fn, data) \
-	pox_setup_deferrable_timer(t, (void (*)(unsigned long))(fn), (unsigned long)(data))
+	mtk_setup_deferrable_timer(t, (void (*)(unsigned long))(fn), (unsigned long)(data))
 
 #define SEND_SIG_FORCED			SEND_SIG_PRIV
-static inline struct timespec64 pox_monotonic_coarse(void)
+static inline struct timespec64 mtk_monotonic_coarse(void)
 {
 	struct timespec64 ts;
 
 	ktime_get_coarse_ts64(&ts);
 	return ts;
 }
-#define get_monotonic_coarse()		pox_monotonic_coarse()
+#define get_monotonic_coarse()		mtk_monotonic_coarse()
 /* arm64 5.10 has no separate FIQ masking */
 #define local_fiq_disable()		do { } while (0)
 #define local_fiq_enable()		do { } while (0)
@@ -157,17 +157,17 @@ static inline struct timespec64 pox_monotonic_coarse(void)
 #define timespec_compare(a, b)		timespec64_compare(a, b)
 
 /* access_ok() lost its VERIFY_READ/WRITE argument */
-static inline int pox_access_ok(const void __user *p, unsigned long n)
+static inline int mtk_access_ok(const void __user *p, unsigned long n)
 {
 	return access_ok(p, n);
 }
 #undef access_ok
 #define VERIFY_READ	0
 #define VERIFY_WRITE	1
-#define POX_AOK3(type, p, n)	pox_access_ok((const void __user *)(p), n)
-#define POX_AOK2(p, n)		pox_access_ok((const void __user *)(p), n)
-#define POX_AOK_PICK(_1, _2, _3, name, ...)	name
-#define access_ok(...)	POX_AOK_PICK(__VA_ARGS__, POX_AOK3, POX_AOK2)(__VA_ARGS__)
+#define MTK_AOK3(type, p, n)	mtk_access_ok((const void __user *)(p), n)
+#define MTK_AOK2(p, n)		mtk_access_ok((const void __user *)(p), n)
+#define MTK_AOK_PICK(_1, _2, _3, name, ...)	name
+#define access_ok(...)	MTK_AOK_PICK(__VA_ARGS__, MTK_AOK3, MTK_AOK2)(__VA_ARGS__)
 
 /* 4.14 MediaTek added these to asm/setup.h */
 struct mem_desc {

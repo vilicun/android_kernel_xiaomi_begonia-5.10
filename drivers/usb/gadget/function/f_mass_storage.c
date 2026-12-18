@@ -234,7 +234,6 @@
 
 static const char fsg_string_interface[] = "Mass Storage";
 
-#include <linux/pox_control.h>
 #include "storage_common.h"
 #include "f_mass_storage.h"
 
@@ -1093,7 +1092,7 @@ static int do_inquiry(struct fsg_common *common, struct fsg_buffhd *bh)
 		return 36;
 	}
 
-	buf[0] = (curlun->cdrom || pox_usb_cdrom_get()) ? TYPE_ROM : TYPE_DISK;
+	buf[0] = curlun->cdrom ? TYPE_ROM : TYPE_DISK;
 	buf[1] = curlun->removable ? 0x80 : 0;
 	buf[2] = 2;		/* ANSI SCSI level 2 */
 	buf[3] = 2;		/* SCSI-2 INQUIRY data format */

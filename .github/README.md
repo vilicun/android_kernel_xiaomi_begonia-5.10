@@ -60,6 +60,15 @@ The BPF fragment enables the `bpf()` syscall, bpffs, the arm64 JIT, cgroup accou
 The DMA fragment enables a low-memory zone for coherent 32-bit DMA allocations on devices with RAM above 4 GiB. It leaves the bootloader's `swiotlb=noforce` setting intact.
 All three fragments still need device testing. Skip them to reproduce the Stage39/41 configuration.
 
+For a build with the MediaTek vendor drivers, apply the Android and vendor
+fragments after the Stage39 configuration and before building the image:
+
+    make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 begonia_android.config
+    make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 begonia_vendor.config
+
+The vendor fragment enables the MediaTek drivers used by Begonia. The Android
+fragment enables the framework and tracing options those drivers require.
+
 Stage39 used Clang and LLD 23.1.5 and an external Begonia DTB appended to `Image.gz`. The commands above build the kernel payload before DTB appending and packaging. Use a Begonia kernel-only installer and preserve the existing boot ramdisk.
 The boot image header must keep its original kernel address (`0x40080000`).
 

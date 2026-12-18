@@ -235,7 +235,6 @@ source "drivers/interconnect/Kconfig"
 source "drivers/counter/Kconfig"
 
 source "drivers/most/Kconfig"
-source "drivers/pox/Kconfig"
 source "drivers/p73-spi/6785/Kconfig"
 
 endmenu

@@ -7,7 +7,6 @@ static struct xiaomi_touch_pdata *touch_pdata;
 int mi_log_level;
 static int s_touch_game_mode = 0;
 static int s_touch_sensitivity = 0;
-static int s_touch_doubletap = 0;
 
 static int xiaomi_touch_dev_open(struct inode *inode, struct file *file)
 {
@@ -186,8 +185,6 @@ int xiaomitouch_register_modedata(struct xiaomi_touch_interface *data)
 		touch_data->setModeValue(Touch_Game_Mode, s_touch_game_mode);
 	if (s_touch_sensitivity && touch_data->setModeValue)
 		touch_data->setModeValue(Touch_UP_THRESHOLD, s_touch_sensitivity);
-	if (s_touch_doubletap && touch_data->setModeValue)
-		touch_data->setModeValue(Touch_Doubletap_Mode, s_touch_doubletap);
 
 	return ret;
 }
@@ -393,7 +390,7 @@ static DEVICE_ATTR(panel_color, 0644, xiaomi_panel_color_show, NULL);
 static DEVICE_ATTR(log_debug, (S_IRUGO | S_IWUSR | S_IWGRP),
 		log_debug_show, log_debug_store);
 
-int pox_touch_game_mode_set(int enable)
+static int xiaomi_touch_game_mode_set(int enable)
 {
 	int ret = 0;
 	s_touch_game_mode = enable ? 1 : 0;
@@ -403,9 +400,8 @@ int pox_touch_game_mode_set(int enable)
 	}
 	return ret;
 }
-EXPORT_SYMBOL(pox_touch_game_mode_set);
 
-int pox_touch_game_mode_get(void)
+static int xiaomi_touch_game_mode_get(void)
 {
 	if (touch_pdata && touch_pdata->touch_data && touch_pdata->touch_data->getModeValue) {
 		int val = touch_pdata->touch_data->getModeValue(Touch_Game_Mode, GET_CUR_VALUE);
@@ -414,9 +410,8 @@ int pox_touch_game_mode_get(void)
 	}
 	return s_touch_game_mode;
 }
-EXPORT_SYMBOL(pox_touch_game_mode_get);
 
-int pox_touch_sensitivity_set(int val)
+static int xiaomi_touch_sensitivity_set(int val)
 {
 	int ret = 0;
 	if (val < 0) val = 0;
@@ -428,9 +423,8 @@ int pox_touch_sensitivity_set(int val)
 	}
 	return ret;
 }
-EXPORT_SYMBOL(pox_touch_sensitivity_set);
 
-int pox_touch_sensitivity_get(void)
+static int xiaomi_touch_sensitivity_get(void)
 {
 	if (touch_pdata && touch_pdata->touch_data && touch_pdata->touch_data->getModeValue) {
 		int val = touch_pdata->touch_data->getModeValue(Touch_UP_THRESHOLD, GET_CUR_VALUE);
@@ -439,38 +433,10 @@ int pox_touch_sensitivity_get(void)
 	}
 	return s_touch_sensitivity;
 }
-EXPORT_SYMBOL(pox_touch_sensitivity_get);
-
-int pox_touch_doubletap_set(int enable)
-{
-	int ret = 0;
-	s_touch_doubletap = enable ? 1 : 0;
-	if (touch_pdata && touch_pdata->touch_data) {
-		touch_pdata->touch_data->touch_mode[Touch_Doubletap_Mode][SET_CUR_VALUE] = s_touch_doubletap;
-		touch_pdata->touch_data->touch_mode[Touch_Doubletap_Mode][GET_CUR_VALUE] = s_touch_doubletap;
-		if (touch_pdata->touch_data->setModeValue) {
-			ret = touch_pdata->touch_data->setModeValue(Touch_Doubletap_Mode, s_touch_doubletap);
-			pr_info("Touch Doubletap Mode set to %d (ret=%d)\n", s_touch_doubletap, ret);
-		}
-	}
-	return ret;
-}
-EXPORT_SYMBOL(pox_touch_doubletap_set);
-
-int pox_touch_doubletap_get(void)
-{
-	if (touch_pdata && touch_pdata->touch_data && touch_pdata->touch_data->getModeValue) {
-		int val = touch_pdata->touch_data->getModeValue(Touch_Doubletap_Mode, GET_CUR_VALUE);
-		if (val >= 0)
-			return val;
-	}
-	return s_touch_doubletap;
-}
-EXPORT_SYMBOL(pox_touch_doubletap_get);
 
 static ssize_t touch_game_mode_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
-	return snprintf(buf, PAGE_SIZE, "%d\n", pox_touch_game_mode_get());
+	return snprintf(buf, PAGE_SIZE, "%d\n", xiaomi_touch_game_mode_get());
 }
 
 static ssize_t touch_game_mode_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
@@ -481,13 +447,13 @@ static ssize_t touch_game_mode_store(struct device *dev, struct device_attribute
 		return -EINVAL;
 	if (val < 0)
 		val = 0;
-	pox_touch_game_mode_set(val);
+	xiaomi_touch_game_mode_set(val);
 	return count;
 }
 
 static ssize_t touch_sensitivity_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
-	return snprintf(buf, PAGE_SIZE, "%d\n", pox_touch_sensitivity_get());
+	return snprintf(buf, PAGE_SIZE, "%d\n", xiaomi_touch_sensitivity_get());
 }
 
 static ssize_t touch_sensitivity_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
@@ -500,7 +466,7 @@ static ssize_t touch_sensitivity_store(struct device *dev, struct device_attribu
 		val = 0;
 	if (val > 2)
 		val = 2;
-	pox_touch_sensitivity_set(val);
+	xiaomi_touch_sensitivity_set(val);
 	return count;
 }
 

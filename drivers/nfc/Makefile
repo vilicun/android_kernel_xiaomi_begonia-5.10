@@ -18,5 +18,5 @@ obj-$(CONFIG_NFC_NXP_NCI)	+= nxp-nci/
 obj-$(CONFIG_NFC_S3FWRN5)	+= s3fwrn5/
 obj-$(CONFIG_NFC_ST95HF)	+= st95hf/
 obj-$(CONFIG_NFC_PN553_DEVICES)	+= pn553.o
-CFLAGS_pn553.o += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+CFLAGS_pn553.o += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h
 CFLAGS_pn553.o += -I$(srctree)/drivers/misc/mediatek/include -I$(srctree)/drivers/misc/mediatek/include/mt-plat/mt6785/include

@@ -73,4 +73,4 @@ endif
 ifneq ($(CONFIG_MTK_GAUGE_VERSION),10)
 obj-y += misc/
 endif
-subdir-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+subdir-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h

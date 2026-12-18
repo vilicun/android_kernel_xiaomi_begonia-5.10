@@ -23,7 +23,7 @@
 
 /*
  * This header is the 4.14 client API used by the vendor drivers
- * (drivers/misc/mediatek/cameraisp/pox_ion.c). The 5.10 core has its own
+ * (drivers/misc/mediatek/cameraisp/ion_legacy.c). The 5.10 core has its own
  * ion_alloc() and ion_free(), so the client functions get other symbol names.
  */
 #define ion_alloc mtk_ion_alloc

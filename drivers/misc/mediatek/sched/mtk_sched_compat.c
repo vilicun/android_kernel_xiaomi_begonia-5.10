@@ -211,13 +211,13 @@ int set_stune_task_threshold(int threshold)
 
 /* ---- core isolation, done with Android's CPU pause ---- */
 
-static DEFINE_MUTEX(pox_iso_mutex);
-static int pox_iso_vote[NR_CPUS];
-static struct cpumask pox_iso_mask;
+static DEFINE_MUTEX(mtk_iso_mutex);
+static int mtk_iso_vote[NR_CPUS];
+static struct cpumask mtk_iso_mask;
 
 void mtk_cpu_isolated_mask(struct cpumask *mask)
 {
-	cpumask_copy(mask, &pox_iso_mask);
+	cpumask_copy(mask, &mtk_iso_mask);
 }
 
 int sched_isolate_cpu(int cpu)
@@ -228,8 +228,8 @@ int sched_isolate_cpu(int cpu)
 	if (cpu < 0 || cpu >= nr_cpu_ids || !cpu_online(cpu))
 		return -EINVAL;
 
-	mutex_lock(&pox_iso_mutex);
-	if (!pox_iso_vote[cpu]) {
+	mutex_lock(&mtk_iso_mutex);
+	if (!mtk_iso_vote[cpu]) {
 		/* never pause a CPU someone else has already paused */
 		if (!cpu_active(cpu)) {
 			ret = -EBUSY;
@@ -240,11 +240,11 @@ int sched_isolate_cpu(int cpu)
 		ret = pause_cpus(&mask);
 		if (ret)
 			goto out;
-		cpumask_set_cpu(cpu, &pox_iso_mask);
+		cpumask_set_cpu(cpu, &mtk_iso_mask);
 	}
-	pox_iso_vote[cpu]++;
+	mtk_iso_vote[cpu]++;
 out:
-	mutex_unlock(&pox_iso_mutex);
+	mutex_unlock(&mtk_iso_mutex);
 	return ret;
 }
 EXPORT_SYMBOL(sched_isolate_cpu);
@@ -257,27 +257,27 @@ int sched_deisolate_cpu(int cpu)
 	if (cpu < 0 || cpu >= nr_cpu_ids)
 		return -EINVAL;
 
-	mutex_lock(&pox_iso_mutex);
-	if (!pox_iso_vote[cpu]) {
+	mutex_lock(&mtk_iso_mutex);
+	if (!mtk_iso_vote[cpu]) {
 		ret = -EINVAL;
-	} else if (!--pox_iso_vote[cpu]) {
+	} else if (!--mtk_iso_vote[cpu]) {
 		cpumask_clear(&mask);
 		cpumask_set_cpu(cpu, &mask);
 		ret = resume_cpus(&mask);
 		if (ret)
-			pox_iso_vote[cpu] = 1;
+			mtk_iso_vote[cpu] = 1;
 		else
-			cpumask_clear_cpu(cpu, &pox_iso_mask);
+			cpumask_clear_cpu(cpu, &mtk_iso_mask);
 	}
-	mutex_unlock(&pox_iso_mutex);
+	mutex_unlock(&mtk_iso_mutex);
 	return ret;
 }
 EXPORT_SYMBOL(sched_deisolate_cpu);
 
 /* ---- energy model: only the capacity of each OPP is used ---- */
 
-static struct sched_group_energy pox_sge[NR_CPUS];
-static DEFINE_MUTEX(pox_sge_mutex);
+static struct sched_group_energy mtk_sge[NR_CPUS];
+static DEFINE_MUTEX(mtk_sge_mutex);
 
 const struct sched_group_energy *cpu_core_energy(int cpu)
 {
@@ -289,8 +289,8 @@ const struct sched_group_energy *cpu_core_energy(int cpu)
 	if (cpu < 0 || cpu >= nr_cpu_ids)
 		return NULL;
 
-	sge = &pox_sge[cpu];
-	mutex_lock(&pox_sge_mutex);
+	sge = &mtk_sge[cpu];
+	mutex_lock(&mtk_sge_mutex);
 	if (!sge->cap_states) {
 		tbl = upower_get_core_tbl(cpu);
 		nr = tbl ? tbl->row_num : 0;
@@ -302,7 +302,7 @@ const struct sched_group_energy *cpu_core_energy(int cpu)
 			sge->cap_states = cs;
 		}
 	}
-	mutex_unlock(&pox_sge_mutex);
+	mutex_unlock(&mtk_sge_mutex);
 
 	return sge->cap_states ? sge : NULL;
 }
@@ -312,26 +312,26 @@ const struct sched_group_energy *cpu_core_energy(int cpu)
 #define ROTATION_THRESHOLD_NS	6000000
 #define ROTATION_HEAVY_NR	4
 
-struct pox_rotate_work {
+struct mtk_rotate_work {
 	struct work_struct w;
 	struct task_struct *src_task;
 	struct task_struct *dst_task;
 	atomic_t busy;
 };
 
-static DEFINE_PER_CPU(struct pox_rotate_work, pox_rotate_works);
+static DEFINE_PER_CPU(struct mtk_rotate_work, mtk_rotate_works);
 static unsigned int sysctl_sched_rotation_enable;
-static bool pox_rotation_uclamp;
+static bool mtk_rotation_uclamp;
 
 void set_sched_rotation_enable(bool enable)
 {
 	WRITE_ONCE(sysctl_sched_rotation_enable, enable);
 }
 
-static void pox_rotate_work_func(struct work_struct *work)
+static void mtk_rotate_work_func(struct work_struct *work)
 {
-	struct pox_rotate_work *wr =
-		container_of(work, struct pox_rotate_work, w);
+	struct mtk_rotate_work *wr =
+		container_of(work, struct mtk_rotate_work, w);
 
 	int src_cpu = task_cpu(wr->src_task);
 	int dst_cpu = task_cpu(wr->dst_task);
@@ -339,7 +339,7 @@ static void pox_rotate_work_func(struct work_struct *work)
 	if (!migrate_swap(wr->src_task, wr->dst_task, dst_cpu, src_cpu)) {
 		/* keep top-app at full clamp while big tasks are rotating */
 		update_eas_uclamp_min(EAS_UCLAMP_KIR_BIG_TASK, CGROUP_TA, 100);
-		WRITE_ONCE(pox_rotation_uclamp, true);
+		WRITE_ONCE(mtk_rotation_uclamp, true);
 		trace_sched_big_task_rotation(src_cpu, dst_cpu,
 					      wr->src_task->pid,
 					      wr->dst_task->pid, true, true);
@@ -349,15 +349,15 @@ static void pox_rotate_work_func(struct work_struct *work)
 	atomic_set(&wr->busy, 0);
 }
 
-static void pox_rotate_reset_func(struct work_struct *work)
+static void mtk_rotate_reset_func(struct work_struct *work)
 {
 	update_eas_uclamp_min(EAS_UCLAMP_KIR_BIG_TASK, CGROUP_TA, 0);
-	WRITE_ONCE(pox_rotation_uclamp, false);
+	WRITE_ONCE(mtk_rotation_uclamp, false);
 	trace_sched_big_task_rotation_reset(false);
 }
-static DECLARE_WORK(pox_rotate_reset_work, pox_rotate_reset_func);
+static DECLARE_WORK(mtk_rotate_reset_work, mtk_rotate_reset_func);
 
-static bool pox_task_is_big(struct task_struct *p, int cpu)
+static bool mtk_task_is_big(struct task_struct *p, int cpu)
 {
 	return p->sched_class == &fair_sched_class &&
 	       READ_ONCE(p->se.avg.util_avg) * 1280 >=
@@ -368,24 +368,24 @@ static bool pox_task_is_big(struct task_struct *p, int cpu)
  * When more big tasks run than there are big CPUs, swap the longest-waiting one
  * on a little CPU with the longest-running one on a bigger CPU.
  */
-static void pox_check_rotation(int src_cpu)
+static void mtk_check_rotation(int src_cpu)
 {
 	u64 now, wait, max_wait = 0, max_run = 0;
 	int i, heavy = 0, deserved = nr_cpu_ids, dst_cpu = nr_cpu_ids;
-	struct pox_rotate_work *wr;
+	struct mtk_rotate_work *wr;
 	struct task_struct *src, *dst;
 
 	/* drop the clamp once there are too few big tasks left to rotate */
-	if (READ_ONCE(pox_rotation_uclamp)) {
+	if (READ_ONCE(mtk_rotation_uclamp)) {
 		rcu_read_lock();
 		for_each_online_cpu(i) {
 			src = rcu_dereference(cpu_rq(i)->curr);
-			if (src && pox_task_is_big(src, i))
+			if (src && mtk_task_is_big(src, i))
 				heavy++;
 		}
 		rcu_read_unlock();
 		if (heavy < ROTATION_HEAVY_NR)
-			queue_work(system_highpri_wq, &pox_rotate_reset_work);
+			queue_work(system_highpri_wq, &mtk_rotate_reset_work);
 		heavy = 0;
 	}
 
@@ -396,7 +396,7 @@ static void pox_check_rotation(int src_cpu)
 	now = ktime_get_ns();
 	for_each_online_cpu(i) {
 		src = rcu_dereference(cpu_rq(i)->curr);
-		if (!src || !pox_task_is_big(src, i))
+		if (!src || !mtk_task_is_big(src, i))
 			continue;
 		heavy++;
 		wait = now - src->mtk_enqueued_ts;
@@ -427,7 +427,7 @@ static void pox_check_rotation(int src_cpu)
 
 	src = rcu_dereference(cpu_rq(src_cpu)->curr);
 	dst = rcu_dereference(cpu_rq(dst_cpu)->curr);
-	wr = &per_cpu(pox_rotate_works, src_cpu);
+	wr = &per_cpu(mtk_rotate_works, src_cpu);
 	if (!cpumask_test_cpu(dst_cpu, src->cpus_ptr) ||
 	    !cpumask_test_cpu(src_cpu, dst->cpus_ptr) ||
 	    atomic_cmpxchg(&wr->busy, 0, 1))
@@ -439,7 +439,7 @@ static void pox_check_rotation(int src_cpu)
 	wr->dst_task = dst;
 	queue_work_on(src_cpu, system_highpri_wq, &wr->w);
 	trace_sched_big_task_rotation(src_cpu, dst_cpu, src->pid, dst->pid,
-				      false, READ_ONCE(pox_rotation_uclamp));
+				      false, READ_ONCE(mtk_rotation_uclamp));
 out:
 	rcu_read_unlock();
 }
@@ -495,7 +495,7 @@ static void probe_tick(void *data, struct rq *rq)
 #ifdef CONFIG_MTK_SCHED_CPULOAD
 	cal_cpu_load(cpu);
 #endif
-	pox_check_rotation(cpu);
+	mtk_check_rotation(cpu);
 
 	if (cpu == cpumask_first(cpu_online_mask)) {
 		unsigned long util = 0, cap = 0;
@@ -519,13 +519,13 @@ static void probe_can_migrate(void *data, struct task_struct *p, int dst_cpu,
 }
 #endif
 
-static int __init pox_sched_init(void)
+static int __init mtk_sched_init(void)
 {
 	int cpu, ret = 0;
 
 	for_each_possible_cpu(cpu)
-		INIT_WORK(&per_cpu(pox_rotate_works, cpu).w,
-			  pox_rotate_work_func);
+		INIT_WORK(&per_cpu(mtk_rotate_works, cpu).w,
+			  mtk_rotate_work_func);
 
 #ifdef CONFIG_MTK_SCHED_RQAVG_KS
 	ret |= register_trace_sched_update_nr_running_tp(probe_nr_running, NULL);
@@ -543,4 +543,4 @@ static int __init pox_sched_init(void)
 	WARN_ON(ret);
 	return 0;
 }
-late_initcall(pox_sched_init);
+late_initcall(mtk_sched_init);

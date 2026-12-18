@@ -21,4 +21,4 @@ subdir-ccflags-y += -I$(srctree)/drivers/input/keyboard/mediatek/$(MTK_KPD_PLATF
 subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/
 obj-$(CONFIG_KEYBOARD_MTK) := kpd.o
 obj-y += $(subst ",,$(MTK_KPD_PLATFORM))/
-subdir-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+subdir-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h

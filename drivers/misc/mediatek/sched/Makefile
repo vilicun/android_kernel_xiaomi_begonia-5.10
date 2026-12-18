@@ -30,7 +30,7 @@ obj-y += sched_ctl.o
 obj-y += eas_plus.o
 
 # 4.14 scheduler services on top of the 5.10 one
-obj-y += pox_sched.o
+obj-y += mtk_sched_compat.o
 ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include
 
 ccflags-y += -DMET_USER_EVENT_SUPPORT

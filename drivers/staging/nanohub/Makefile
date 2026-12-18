@@ -11,4 +11,4 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/scp/$(CONFIG_MTK_PLATFORM)/
 ccflags-$(CONFIG_MACH_MT6761) += -I$(srctree)/drivers/misc/mediatek/scp/mt6765
 ccflags-y += -I$(srctree)/drivers/misc/mediatek/sensors-1.0/sensorHub/inc_v1
 #ccflags-y += -I$(srctree)/arch/arm/mach-mt2601/pike/dct/dct
-ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/pox_compat.h
+ccflags-y += -include $(srctree)/drivers/misc/mediatek/include/mtk_vendor_compat.h

@@ -10,11 +10,11 @@
 
 #include "ion_private.h"
 #include "ion_drv.h"
-#include "pox_ion.h"
+#include "ion_legacy.h"
 
-int pox_ion_open(struct inode *inode, struct file *file)
+int mtk_ion_open(struct inode *inode, struct file *file)
 {
-	struct ion_client *client = pox_ion_client_new(current->comm);
+	struct ion_client *client = mtk_ion_client_new(current->comm);
 
 	if (IS_ERR(client))
 		return PTR_ERR(client);
@@ -22,21 +22,21 @@ int pox_ion_open(struct inode *inode, struct file *file)
 	return 0;
 }
 
-int pox_ion_close(struct inode *inode, struct file *file)
+int mtk_ion_close(struct inode *inode, struct file *file)
 {
-	pox_ion_client_free(file->private_data);
+	mtk_ion_client_free(file->private_data);
 	return 0;
 }
 
-union pox_ion_cmd_data {
+union mtk_ion_cmd_data {
 	struct ion_sys_data sys;
 	struct ion_mm_data mm;
 };
 
-static long pox_ion_custom_user(struct ion_client *client, unsigned int cmd,
+static long mtk_ion_custom_user(struct ion_client *client, unsigned int cmd,
 				void __user *arg)
 {
-	union pox_ion_cmd_data data;
+	union mtk_ion_cmd_data data;
 	size_t size;
 	long ret;
 
@@ -57,7 +57,7 @@ static long pox_ion_custom_user(struct ion_client *client, unsigned int cmd,
 	if (copy_from_user(&data, arg, size))
 		return -EFAULT;
 
-	ret = pox_ion_custom(client, cmd, &data, false);
+	ret = mtk_ion_custom(client, cmd, &data, false);
 
 	if (copy_to_user(arg, &data, size))
 		return -EFAULT;
@@ -65,62 +65,62 @@ static long pox_ion_custom_user(struct ion_client *client, unsigned int cmd,
 }
 
 /* returns -ENOIOCTLCMD for what is not a 4.14 ioctl */
-long pox_ion_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+long mtk_ion_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	struct ion_client *client = file->private_data;
 	void __user *uarg = (void __user *)arg;
 
 	switch (cmd) {
-	case POX_ION_IOC_ALLOC: {
-		struct pox_ion_allocation_data data;
+	case MTK_ION_IOC_ALLOC: {
+		struct mtk_ion_allocation_data data;
 		int id;
 
 		if (copy_from_user(&data, uarg, sizeof(data)))
 			return -EFAULT;
-		id = pox_ion_user_alloc(client, data.len, data.align,
+		id = mtk_ion_user_alloc(client, data.len, data.align,
 					data.heap_id_mask, data.flags);
 		if (id < 0)
 			return id;
 		data.handle = id;
 		if (copy_to_user(uarg, &data, sizeof(data))) {
-			pox_ion_user_free(client, id);
+			mtk_ion_user_free(client, id);
 			return -EFAULT;
 		}
 		return 0;
 	}
-	case POX_ION_IOC_FREE: {
-		struct pox_ion_handle_data data;
+	case MTK_ION_IOC_FREE: {
+		struct mtk_ion_handle_data data;
 
 		if (copy_from_user(&data, uarg, sizeof(data)))
 			return -EFAULT;
-		return pox_ion_user_free(client, data.handle);
+		return mtk_ion_user_free(client, data.handle);
 	}
-	case POX_ION_IOC_SHARE:
-	case POX_ION_IOC_MAP:
-	case POX_ION_IOC_IMPORT:
-	case POX_ION_IOC_SYNC: {
-		struct pox_ion_fd_data data;
+	case MTK_ION_IOC_SHARE:
+	case MTK_ION_IOC_MAP:
+	case MTK_ION_IOC_IMPORT:
+	case MTK_ION_IOC_SYNC: {
+		struct mtk_ion_fd_data data;
 		int ret;
 
 		if (copy_from_user(&data, uarg, sizeof(data)))
 			return -EFAULT;
 
-		if (cmd == POX_ION_IOC_SYNC)
-			return pox_ion_user_sync(data.fd);
+		if (cmd == MTK_ION_IOC_SYNC)
+			return mtk_ion_user_sync(data.fd);
 
-		if (cmd == POX_ION_IOC_IMPORT) {
-			ret = pox_ion_user_import(client, data.fd);
+		if (cmd == MTK_ION_IOC_IMPORT) {
+			ret = mtk_ion_user_import(client, data.fd);
 			if (ret < 0)
 				return ret;
 			data.handle = ret;
 			if (copy_to_user(uarg, &data, sizeof(data))) {
-				pox_ion_user_free(client, data.handle);
+				mtk_ion_user_free(client, data.handle);
 				return -EFAULT;
 			}
 			return 0;
 		}
 
-		ret = pox_ion_user_share(client, data.handle);
+		ret = mtk_ion_user_share(client, data.handle);
 		if (ret < 0)
 			return ret;
 		data.fd = ret;
@@ -129,12 +129,12 @@ long pox_ion_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			return -EFAULT;
 		return 0;
 	}
-	case POX_ION_IOC_CUSTOM: {
-		struct pox_ion_custom_data data;
+	case MTK_ION_IOC_CUSTOM: {
+		struct mtk_ion_custom_data data;
 
 		if (copy_from_user(&data, uarg, sizeof(data)))
 			return -EFAULT;
-		return pox_ion_custom_user(client, data.cmd,
+		return mtk_ion_custom_user(client, data.cmd,
 					   (void __user *)data.arg);
 	}
 	default:
@@ -264,12 +264,12 @@ struct compat_ion_mm_data {
 	};
 };
 
-#define COMPAT_POX_ION_IOC_ALLOC \
+#define COMPAT_MTK_ION_IOC_ALLOC \
 	_IOWR('I', 0, struct compat_ion_allocation_data)
-#define COMPAT_POX_ION_IOC_CUSTOM \
+#define COMPAT_MTK_ION_IOC_CUSTOM \
 	_IOWR('I', 6, struct compat_ion_custom_data)
 
-static long compat_pox_ion_sys(struct ion_client *client, void __user *arg)
+static long compat_mtk_ion_sys(struct ion_client *client, void __user *arg)
 {
 	struct compat_ion_sys_data c;
 	struct ion_sys_data data;
@@ -306,7 +306,7 @@ static long compat_pox_ion_sys(struct ion_client *client, void __user *arg)
 		break;
 	}
 
-	ret = pox_ion_custom(client, ION_CMD_SYSTEM, &data, false);
+	ret = mtk_ion_custom(client, ION_CMD_SYSTEM, &data, false);
 
 	if (c.sys_cmd == ION_SYS_GET_PHYS) {
 		c.get_phys_param.phy_addr = data.get_phys_param.phy_addr;
@@ -317,7 +317,7 @@ static long compat_pox_ion_sys(struct ion_client *client, void __user *arg)
 	return ret;
 }
 
-static long compat_pox_ion_mm(struct ion_client *client, void __user *arg)
+static long compat_mtk_ion_mm(struct ion_client *client, void __user *arg)
 {
 	struct compat_ion_mm_data c;
 	struct ion_mm_data data;
@@ -388,7 +388,7 @@ static long compat_pox_ion_mm(struct ion_client *client, void __user *arg)
 	}
 	}
 
-	ret = pox_ion_custom(client, ION_CMD_MULTIMEDIA, &data, false);
+	ret = mtk_ion_custom(client, ION_CMD_MULTIMEDIA, &data, false);
 
 	switch (c.mm_cmd) {
 	case ION_MM_GET_IOVA:
@@ -422,40 +422,40 @@ static long compat_pox_ion_mm(struct ion_client *client, void __user *arg)
 }
 
 /* returns -ENOIOCTLCMD for what is not a 4.14 ioctl */
-long pox_ion_compat_ioctl(struct file *file, unsigned int cmd,
+long mtk_ion_compat_ioctl(struct file *file, unsigned int cmd,
 			  unsigned long arg)
 {
 	struct ion_client *client = file->private_data;
 	void __user *uarg = compat_ptr(arg);
 
 	switch (cmd) {
-	case COMPAT_POX_ION_IOC_ALLOC: {
+	case COMPAT_MTK_ION_IOC_ALLOC: {
 		struct compat_ion_allocation_data data;
 		int id;
 
 		if (copy_from_user(&data, uarg, sizeof(data)))
 			return -EFAULT;
-		id = pox_ion_user_alloc(client, data.len, data.align,
+		id = mtk_ion_user_alloc(client, data.len, data.align,
 					data.heap_id_mask, data.flags);
 		if (id < 0)
 			return id;
 		data.handle = id;
 		if (copy_to_user(uarg, &data, sizeof(data))) {
-			pox_ion_user_free(client, id);
+			mtk_ion_user_free(client, id);
 			return -EFAULT;
 		}
 		return 0;
 	}
-	case COMPAT_POX_ION_IOC_CUSTOM: {
+	case COMPAT_MTK_ION_IOC_CUSTOM: {
 		struct compat_ion_custom_data data;
 
 		if (copy_from_user(&data, uarg, sizeof(data)))
 			return -EFAULT;
 		switch (data.cmd) {
 		case ION_CMD_SYSTEM:
-			return compat_pox_ion_sys(client, compat_ptr(data.arg));
+			return compat_mtk_ion_sys(client, compat_ptr(data.arg));
 		case ION_CMD_MULTIMEDIA:
-			return compat_pox_ion_mm(client, compat_ptr(data.arg));
+			return compat_mtk_ion_mm(client, compat_ptr(data.arg));
 		case ION_CMD_MULTIMEDIA_SEC:
 			return 0;
 		default:
@@ -463,12 +463,12 @@ long pox_ion_compat_ioctl(struct file *file, unsigned int cmd,
 		}
 	}
 	/* the same layout for 32 and 64 bit */
-	case POX_ION_IOC_FREE:
-	case POX_ION_IOC_MAP:
-	case POX_ION_IOC_SHARE:
-	case POX_ION_IOC_IMPORT:
-	case POX_ION_IOC_SYNC:
-		return pox_ion_ioctl(file, cmd, (unsigned long)uarg);
+	case MTK_ION_IOC_FREE:
+	case MTK_ION_IOC_MAP:
+	case MTK_ION_IOC_SHARE:
+	case MTK_ION_IOC_IMPORT:
+	case MTK_ION_IOC_SYNC:
+		return mtk_ion_ioctl(file, cmd, (unsigned long)uarg);
 	default:
 		return -ENOIOCTLCMD;
 	}
