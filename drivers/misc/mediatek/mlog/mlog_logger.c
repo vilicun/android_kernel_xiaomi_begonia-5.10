@@ -317,10 +317,11 @@ static void mlog_meminfo(void)
 			total_swapcache_pages());
 
 	/* kernel memory usage */
-	kernel_stack = global_zone_page_state(NR_KERNEL_STACK_KB);
+	kernel_stack = global_node_page_state(NR_KERNEL_STACK_KB);
 	page_table = P2K(global_zone_page_state(NR_PAGETABLE));
-	slab = P2K(global_node_page_state(NR_SLAB_UNRECLAIMABLE) +
-			global_node_page_state(NR_SLAB_RECLAIMABLE));
+	slab = global_node_page_state_pages(NR_SLAB_UNRECLAIMABLE_B) +
+	       global_node_page_state_pages(NR_SLAB_RECLAIMABLE_B);
+	slab = P2K(slab);
 
 #ifdef CONFIG_MTK_GPU_SUPPORT
 	/* gpu memory usage */
@@ -373,24 +374,26 @@ static void mlog_meminfo(void)
  */
 static void mlog_vmstat(void)
 {
+	unsigned long swpin = 0;
+	unsigned long swpout = 0;
+#ifdef CONFIG_VM_EVENT_COUNTERS
 	int cpu;
-	unsigned long v[NR_VM_EVENT_ITEMS];
 
-	memset(v, 0, NR_VM_EVENT_ITEMS * sizeof(unsigned long));
-
+	/* Also called from a timer; do not take the CPU hotplug lock. */
 	for_each_online_cpu(cpu) {
-		struct vm_event_state *this = &per_cpu(vm_event_states, cpu);
+		const struct vm_event_state *state;
 
-		v[PSWPIN] += this->event[PSWPIN];
-		v[PSWPOUT] += this->event[PSWPOUT];
-		v[PGFMFAULT] += this->event[PGFMFAULT];
+		state = &per_cpu(vm_event_states, cpu);
+		swpin += READ_ONCE(state->event[PSWPIN]);
+		swpout += READ_ONCE(state->event[PSWPOUT]);
 	}
+#endif
 
-	/* emit logs */
 	spin_lock_bh(&mlogbuf_lock);
-	mlog_emit(v[PSWPIN]);
-	mlog_emit(v[PSWPOUT]);
-	mlog_emit(v[PGFMFAULT]);
+	mlog_emit(swpin);
+	mlog_emit(swpout);
+	/* Keep the fmflt slot even though 5.10 has no file-only counter. */
+	mlog_emit(0);
 	spin_unlock_bh(&mlogbuf_lock);
 }
 
@@ -944,7 +947,7 @@ module_param_cb(proc_switch, &param_ops_change_switch,
 param_check_ulong(timer_intval, &timer_intval);
 module_param_cb(timer_intval, &param_ops_change_time_intval,
 		&timer_intval, 0644);
-__MODULE_PARM_TYPE(timer_intval, ulong);
+__MODULE_PARM_TYPE(timer_intval, "ulong");
 
 static int mlog_open(struct inode *inode, struct file *file)
 {
@@ -1150,7 +1153,7 @@ static void __exit mlog_exit_logger(void)
 
 static int __init mlog_init(void)
 {
-	hungersize = totalram_pages * TRACE_HUNGER_PERCENTAGE / 100;
+	hungersize = totalram_pages() * TRACE_HUNGER_PERCENTAGE / 100;
 
 	if (mlog_init_logger())
 		return -1;
