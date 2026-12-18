@@ -17,6 +17,8 @@ Required properties:
  - clock-names : must contain "sys_ck" for clock of controller,
 	the following clocks are optional:
 	"ref_ck", "mcu_ck" and "dma_ck";
+	Legacy "mediatek,mt6785-mtu3" nodes may use "rel_clk" in place of
+	"ref_ck".
  - phys : see usb-hcd.yaml in the current directory
  - dr_mode : should be one of "host", "peripheral" or "otg",
 	refer to usb/generic.txt

@@ -263,6 +263,10 @@ static int get_ssusb_rscs(struct platform_device *pdev, struct ssusb_mtk *ssusb)
 	}
 
 	ssusb->ref_clk = devm_clk_get_optional(dev, "ref_ck");
+	/* The vendor MT6785 device tree names the reference clock rel_clk. */
+	if (!ssusb->ref_clk &&
+	    of_device_is_compatible(node, "mediatek,mt6785-mtu3"))
+		ssusb->ref_clk = devm_clk_get_optional(dev, "rel_clk");
 	if (IS_ERR(ssusb->ref_clk))
 		return PTR_ERR(ssusb->ref_clk);
 
