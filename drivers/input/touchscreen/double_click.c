@@ -14,3 +14,5 @@ bool is_tp_doubleclick_enable(void)
 	return doubleclick;
 }
 EXPORT_SYMBOL_GPL(is_tp_doubleclick_enable);
+
+MODULE_LICENSE("GPL");
