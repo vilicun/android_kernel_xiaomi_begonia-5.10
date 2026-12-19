@@ -36,8 +36,10 @@
 #include "seninf_common.h"
 #include "seninf_clk.h"
 #include "seninf.h"
+#ifdef CONFIG_MTK_CAM_SECURE_I2C
 #include "kd_imgsensor_errcode.h"
 #include "imgsensor_ca.h"
+#endif
 #include <linux/delay.h>
 
 #define SENINF_WR32(addr, data)    mt_reg_sync_writel(data, addr)
@@ -239,7 +241,7 @@ static long seninf_ioctl(struct file *pfile,
 	struct SENINF *pseninf = &gseninf;
 #endif
 
-#ifdef CONFIG_MTK_CAM_SECURITY_SUPPORT
+#ifdef CONFIG_MTK_CAM_SECURE_I2C
 	struct command_params c_params = {0};
 #endif
 
@@ -308,7 +310,7 @@ static long seninf_ioctl(struct file *pfile,
 		break;
 	/*mmdvfs end*/
 #endif
-#ifdef CONFIG_MTK_CAM_SECURITY_SUPPORT
+#ifdef CONFIG_MTK_CAM_SECURE_I2C
 	case KDSENINFIOC_X_SECURE_DUMP:
 		if (imgsensor_ca_invoke_command(
 			IMGSENSOR_TEE_CMD_DUMP_REG, c_params, &ret) != 0)
