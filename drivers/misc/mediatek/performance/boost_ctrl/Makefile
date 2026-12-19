@@ -18,6 +18,6 @@ obj-y += dram_ctrl/
 
 obj-y += cpu_ctrl/
 
-obj-y += eas_ctrl/
+obj-$(CONFIG_MEDIATEK_SOLUTION) += eas_ctrl/
 
 obj-y += topo_ctrl/

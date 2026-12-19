@@ -65,11 +65,20 @@ extern int check_proc_write(int *data, const char *ubuf, size_t cnt);
 extern int check_group_proc_write(int *cgroup, int *data,
 				 const char *ubuf, size_t cnt);
 
-extern void perfmgr_trace_count(int val, const char *fmt, ...);
-extern void perfmgr_trace_end(void);
-extern void perfmgr_trace_begin(char *name, int id, int a, int b);
-extern void perfmgr_trace_printk(char *module, char *string);
-extern void perfmgr_trace_log(char *module, const char *fmt, ...);
+#ifdef CONFIG_TRACING
+void perfmgr_trace_count(int val, const char *fmt, ...);
+void perfmgr_trace_end(void);
+void perfmgr_trace_begin(char *name, int id, int a, int b);
+void perfmgr_trace_printk(char *module, char *string);
+void perfmgr_trace_log(char *module, const char *fmt, ...);
+#else
+static inline void perfmgr_trace_count(int val, const char *fmt, ...) { }
+static inline void perfmgr_trace_end(void) { }
+static inline void perfmgr_trace_begin(char *name, int id, int a, int b) { }
+static inline void perfmgr_trace_printk(char *module, char *string) { }
+static inline void perfmgr_trace_log(char *module, const char *fmt, ...) { }
+#endif
+
 extern int perfmgr_common_userlimit_cpu_freq(unsigned int cluster_num,
 					struct ppm_limit_data *final_freq);
 
