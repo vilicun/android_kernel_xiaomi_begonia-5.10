@@ -33,6 +33,7 @@
 
 #define IMSG_TAG "[tz_driver]"
 #include <imsg_log.h>
+#include <teei_dma.h>
 
 static LIST_HEAD(fdrv_list);
 
@@ -48,7 +49,7 @@ int create_fdrv(struct teei_fdrv *fdrv)
 	}
 
 #ifdef UT_DMA_ZONE
-	temp_addr = (unsigned long) __get_free_pages(GFP_KERNEL | GFP_DMA,
+	temp_addr = (unsigned long) __get_free_pages(GFP_KERNEL | TEEI_GFP_DMA,
 				get_order(ROUND_UP(fdrv->buff_size, SZ_4K)));
 #else
 	temp_addr = (unsigned long) __get_free_pages(GFP_KERNEL,

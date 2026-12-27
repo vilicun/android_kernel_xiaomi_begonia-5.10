@@ -15,6 +15,7 @@
 
 #define IMSG_TAG "[tz_driver]"
 #include <imsg_log.h>
+#include <teei_dma.h>
 
 #include <linux/vmalloc.h>
 #include <linux/version.h>
@@ -281,7 +282,7 @@ void *tz_malloc(size_t size, int flags)
 void *tz_malloc_shared_mem(size_t size, int flags)
 {
 #ifdef UT_DMA_ZONE
-	return (void *) __get_free_pages(flags | GFP_DMA,
+	return (void *) __get_free_pages(flags | TEEI_GFP_DMA,
 					get_order(ROUND_UP(size, SZ_4K)));
 #else
 	return (void *) __get_free_pages(flags,
@@ -618,7 +619,7 @@ static int init_teei_framework(void)
 	TEEI_BOOT_FOOTPRINT("TEEI WorkQueue Created");
 
 #ifdef UT_DMA_ZONE
-	boot_vfs_addr = (unsigned long)__get_free_pages(GFP_KERNEL | GFP_DMA,
+	boot_vfs_addr = (unsigned long)__get_free_pages(GFP_KERNEL | TEEI_GFP_DMA,
 					get_order(ROUND_UP(VFS_SIZE, SZ_4K)));
 #else
 	boot_vfs_addr = (unsigned long) __get_free_pages(GFP_KERNEL,

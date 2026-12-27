@@ -22,6 +22,7 @@
 
 #define IMSG_TAG "[tz_dcih]"
 #include <imsg_log.h>
+#include <teei_dma.h>
 
 static LIST_HEAD(dcih_register_list);
 
@@ -130,7 +131,7 @@ int tz_create_share_buffer(unsigned int driver_id, unsigned int buff_size)
 	}
 
 #ifdef UT_DMA_ZONE
-	tmp_addr = __get_free_pages(GFP_KERNEL | GFP_DMA,
+	tmp_addr = __get_free_pages(GFP_KERNEL | TEEI_GFP_DMA,
 					get_order(ROUND_UP(buff_size, SZ_4K)));
 #else
 	tmp_addr = __get_free_pages(GFP_KERNEL,

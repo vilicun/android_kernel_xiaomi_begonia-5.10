@@ -30,6 +30,7 @@
 #include "irq_register.h"
 #define IMSG_TAG "[tz_driver]"
 #include <imsg_log.h>
+#include <teei_dma.h>
 
 struct teei_queue_stat {
 	struct mutex nq_stat_mutex;
@@ -54,7 +55,7 @@ static unsigned long create_notify_queue(unsigned long size)
 
 	/* Create the double NQ buffer. */
 #ifdef UT_DMA_ZONE
-	buff_addr = (unsigned long) __get_free_pages(GFP_KERNEL | GFP_DMA,
+	buff_addr = (unsigned long) __get_free_pages(GFP_KERNEL | TEEI_GFP_DMA,
 					get_order(ROUND_UP(size, SZ_4K)));
 #else
 	buff_addr = (unsigned long) __get_free_pages(GFP_KERNEL,

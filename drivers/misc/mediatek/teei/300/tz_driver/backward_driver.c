@@ -34,6 +34,7 @@
 
 #define IMSG_TAG "[tz_driver]"
 #include <imsg_log.h>
+#include <teei_dma.h>
 
 #define		GET_UPTIME	(1)
 #define		GET_SYSTIME	(0)
@@ -63,7 +64,7 @@ static long register_shared_param_buf(struct service_handler *handler)
 	}
 
 #ifdef UT_DMA_ZONE
-	handler->param_buf = (void *)__get_free_pages(GFP_KERNEL | GFP_DMA,
+	handler->param_buf = (void *)__get_free_pages(GFP_KERNEL | TEEI_GFP_DMA,
 				get_order(ROUND_UP(handler->size, SZ_4K)));
 #else
 	handler->param_buf = (void *)__get_free_pages(GFP_KERNEL,
