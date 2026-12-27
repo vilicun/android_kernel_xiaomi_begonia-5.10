@@ -74,6 +74,7 @@ int disp_ion_get_mva(struct ion_client *client, struct ion_handle *handle,
 struct ion_handle *disp_ion_import_handle(struct ion_client *client, int fd);
 void disp_ion_free_handle(struct ion_client *client, struct ion_handle *handle);
 void disp_ion_cache_flush(struct ion_client *client, struct ion_handle *handle,
+			  void *va, unsigned int size,
 			  enum ION_CACHE_SYNC_TYPE sync_type);
 void disp_ion_destroy(struct ion_client *client);
 

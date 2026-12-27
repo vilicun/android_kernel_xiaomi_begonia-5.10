@@ -4427,8 +4427,9 @@ int primary_display_init(char *lcm_name, unsigned int lcm_fps,
 
 			disp_ion_get_mva(ion_client, ion_handle,
 				&top_mva, 0, DISP_M4U_PORT_DISP_POSTMASK);
-			disp_ion_cache_flush(ion_client, ion_handle,
-				ION_CACHE_INVALID_BY_RANGE);
+			disp_ion_cache_flush(ion_client, ion_handle, rc_va_addr,
+				lcm_param->corner_pattern_tp_size,
+				ION_CACHE_CLEAN_BY_RANGE);
 
 			if (ret)
 				DISP_PR_ERR("[RC]:Fail to cach sync\n");
@@ -9173,6 +9174,7 @@ int primary_display_capture_framebuffer_ovl(unsigned long pbuf,
 	disp_ion_get_mva(ion_display_client, ion_display_handle, &mva,
 			 0, DISP_M4U_PORT_DISP_WDMA0);
 	disp_ion_cache_flush(ion_display_client, ion_display_handle,
+			     (void *)pbuf, buffer_size,
 			     ION_CACHE_INVALID_BY_RANGE);
 
 	tmp = disp_helper_get_option(DISP_OPT_SCREEN_CAP_FROM_DITHER);
@@ -9187,6 +9189,7 @@ int primary_display_capture_framebuffer_ovl(unsigned long pbuf,
 #endif
 
 	disp_ion_cache_flush(ion_display_client, ion_display_handle,
+			     (void *)pbuf, buffer_size,
 			     ION_CACHE_INVALID_BY_RANGE);
 
 out:

@@ -18,7 +18,6 @@
 #include "ddp_log.h"
 #include "disp_helper.h"
 #include "disp_drv_platform.h"
-#include <ion_priv.h>
 #ifdef CONFIG_MTK_IOMMU_V2
 #include "mach/mt_iommu.h"
 #include "mach/pseudo_m4u.h"
@@ -340,32 +339,24 @@ void disp_ion_destroy(struct ion_client *client)
 }
 
 void disp_ion_cache_flush(struct ion_client *client, struct ion_handle *handle,
+			  void *va, unsigned int size,
 			  enum ION_CACHE_SYNC_TYPE sync_type)
 {
 #if defined(MTK_FB_ION_SUPPORT)
-	struct ion_sys_data sys_data;
-	void *buffer_va;
+	struct ion_sys_data sys_data = { 0 };
 
-	if (!client || !handle)
+	if (IS_ERR_OR_NULL(client) || IS_ERR_OR_NULL(handle) || !va || !size)
 		return;
 
-	if (sync_type == ION_CACHE_FLUSH_ALL) {
-		DDP_PR_ERR("Cannot use ion cache flush anymore\n");
-		return;
-	}
-
+	/* MAP_MVA wraps an existing mapping, not a dma-buf to vmap. */
 	sys_data.sys_cmd = ION_SYS_CACHE_SYNC;
 	sys_data.cache_sync_param.kernel_handle = handle;
-	sys_data.cache_sync_param.sync_type = ION_CACHE_INVALID_BY_RANGE;
-
-	buffer_va = ion_map_kernel(client, handle);
-	sys_data.cache_sync_param.va = buffer_va;
-	sys_data.cache_sync_param.size = handle->buffer->size;
+	sys_data.cache_sync_param.sync_type = sync_type;
+	sys_data.cache_sync_param.va = va;
+	sys_data.cache_sync_param.size = size;
 
 	if (ion_kernel_ioctl(client, ION_CMD_SYSTEM, (unsigned long)&sys_data))
 		DDP_PR_ERR("ion cache flush failed!\n");
-
-	ion_unmap_kernel(client, handle);
 #endif
 }
 
