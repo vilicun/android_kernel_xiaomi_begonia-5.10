@@ -361,6 +361,9 @@ struct g_clk_info {
 struct g_pmic_info {
 	struct regulator *reg_vgpu;
 	struct regulator *reg_vsram_gpu;
+	/* Consumer references, independent of the physical rail state. */
+	bool vsram_enabled;
+	bool vgpu_enabled;
 };
 
 /**************************************************

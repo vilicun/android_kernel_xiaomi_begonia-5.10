@@ -431,6 +431,20 @@ unsigned int mt_gpufreq_target(unsigned int request_idx, bool is_real_idx)
 	return 0;
 }
 
+static int gpufreq_set_rail(struct regulator *rail, bool *held, bool enable)
+{
+	int ret;
+
+	if (*held == enable)
+		return 0;
+
+	ret = enable ? regulator_enable(rail) : regulator_disable(rail);
+	if (!ret)
+		*held = enable;
+
+	return ret;
+}
+
 /*
  * API : power control enable selections
  */
@@ -446,13 +460,10 @@ void mt_gpufreq_power_control_enable(bool cg, bool mtcmos, bool buck)
 				0x10 | (aee_rr_curr_gpu_dvfs_status() & 0x0F));
 #endif
 
-		if (regulator_is_enabled(g_pmic->reg_vsram_gpu) == 0) {
-			if (regulator_enable(g_pmic->reg_vsram_gpu)) {
-				gpufreq_pr_err(
-						"@%s: enable VSRAM_GPU failed\n",
-						__func__);
-				return;
-			}
+		if (gpufreq_set_rail(g_pmic->reg_vsram_gpu,
+				     &g_pmic->vsram_enabled, true)) {
+			gpufreq_pr_err("@%s: enable VSRAM_GPU failed\n", __func__);
+			goto out;
 		}
 
 #ifdef MT_GPUFREQ_SRAM_DEBUG
@@ -460,13 +471,10 @@ void mt_gpufreq_power_control_enable(bool cg, bool mtcmos, bool buck)
 				0x20 | (aee_rr_curr_gpu_dvfs_status() & 0x0F));
 #endif
 
-		if (regulator_is_enabled(g_pmic->reg_vgpu) == 0) {
-			if (regulator_enable(g_pmic->reg_vgpu)) {
-				gpufreq_pr_err(
-						"@%s: enable VGPU failed\n",
-						__func__);
-				return;
-			}
+		if (gpufreq_set_rail(g_pmic->reg_vgpu,
+				     &g_pmic->vgpu_enabled, true)) {
+			gpufreq_pr_err("@%s: enable VGPU failed\n", __func__);
+			goto out;
 		}
 		g_buck_on = true;
 
@@ -546,6 +554,7 @@ void mt_gpufreq_power_control_enable(bool cg, bool mtcmos, bool buck)
 
 	}
 
+out:
 	mutex_unlock(&mt_gpufreq_lock);
 }
 
@@ -617,13 +626,10 @@ void mt_gpufreq_power_control_disable(bool cg, bool mtcmos, bool buck)
 				0xE0 | (aee_rr_curr_gpu_dvfs_status() & 0x0F));
 #endif
 
-		if (regulator_is_enabled(g_pmic->reg_vgpu) > 0) {
-			if (regulator_disable(g_pmic->reg_vgpu)) {
-				gpufreq_pr_err(
-						"@%s: disable VGPU failed\n",
-						__func__);
-				return;
-			}
+		if (gpufreq_set_rail(g_pmic->reg_vgpu,
+				     &g_pmic->vgpu_enabled, false)) {
+			gpufreq_pr_err("@%s: disable VGPU failed\n", __func__);
+			goto out;
 		}
 
 #ifdef MT_GPUFREQ_SRAM_DEBUG
@@ -631,15 +637,12 @@ void mt_gpufreq_power_control_disable(bool cg, bool mtcmos, bool buck)
 				0xF0 | (aee_rr_curr_gpu_dvfs_status() & 0x0F));
 #endif
 
-		if (regulator_is_enabled(g_pmic->reg_vsram_gpu) > 0) {
-			if (regulator_disable(g_pmic->reg_vsram_gpu)) {
-				gpufreq_pr_err(
-						"@%s: disable VSRAM_GPU failed\n",
-						__func__);
-				return;
-			}
-		}
 		g_buck_on = false;
+		if (gpufreq_set_rail(g_pmic->reg_vsram_gpu,
+				     &g_pmic->vsram_enabled, false)) {
+			gpufreq_pr_err("@%s: disable VSRAM_GPU failed\n", __func__);
+			goto out;
+		}
 
 #ifdef MT_GPUFREQ_SRAM_DEBUG
 		aee_rr_rec_gpu_dvfs_status(
@@ -655,6 +658,7 @@ void mt_gpufreq_power_control_disable(bool cg, bool mtcmos, bool buck)
 
 	}
 
+out:
 	mutex_unlock(&mt_gpufreq_lock);
 }
 
@@ -3180,6 +3184,8 @@ static void __mt_gpufreq_set_initial(void)
 
 static int __mt_gpufreq_init_pmic(struct platform_device *pdev)
 {
+	int ret;
+
 	g_pmic = kzalloc(sizeof(struct g_pmic_info), GFP_KERNEL);
 
 	if (g_pmic == NULL)
@@ -3220,15 +3226,15 @@ static int __mt_gpufreq_init_pmic(struct platform_device *pdev)
 			VGPU_MAX_VOLT * 10,
 			VGPU_MAX_VOLT * 10 + 125);
 
-	/* enable bucks enforcement for correct reference counts */
-	if (regulator_enable(g_pmic->reg_vsram_gpu))
-		gpufreq_pr_err(
-				"@%s: enable VSRAM_GPU failed\n",
-				__func__);
-	if (regulator_enable(g_pmic->reg_vgpu))
-		gpufreq_pr_err(
-				"@%s: enable VGPU failed\n",
-				__func__);
+	ret = gpufreq_set_rail(g_pmic->reg_vsram_gpu, &g_pmic->vsram_enabled, true);
+	if (ret)
+		return ret;
+
+	ret = gpufreq_set_rail(g_pmic->reg_vgpu, &g_pmic->vgpu_enabled, true);
+	if (ret) {
+		gpufreq_set_rail(g_pmic->reg_vsram_gpu, &g_pmic->vsram_enabled, false);
+		return ret;
+	}
 
 	g_buck_on = true;
 
