@@ -14,6 +14,8 @@
  */
 #include <linux/module.h>
 #include <linux/regmap.h>
+#include <linux/reboot.h>
+#include <linux/workqueue.h>
 #include <linux/rtc.h>
 #include <linux/sched/clock.h>
 #include <linux/spinlock.h>
@@ -1019,6 +1021,77 @@ static void mt6358_misc_shutdown(struct platform_device *pdev)
 		mtk_rtc_enable_k_eosc();
 }
 
+#if defined(CONFIG_MACH_MT6785) && defined(CONFIG_MTPROF) && !defined(MODULE)
+/* The Begonia vendor init writes 0 to /proc/bootprof at sys.boot_completed. */
+extern bool boot_finish;
+static unsigned int boot_timeout;
+static unsigned long boot_deadline;
+static bool recovery_armed;
+
+static int __init begonia_timeout_setup(char *arg)
+{
+	unsigned int seconds;
+
+	if (!kstrtouint(arg, 10, &seconds) && seconds >= 30 && seconds <= 900)
+		boot_timeout = seconds;
+	return 1;
+}
+__setup("begonia_boot_timeout=", begonia_timeout_setup);
+
+static void begonia_check_boot(struct work_struct *work);
+static DECLARE_DELAYED_WORK(boot_check, begonia_check_boot);
+
+/* Leave pre-existing RTC requests and power-on alarms alone. */
+static bool begonia_recovery_flag(bool enable)
+{
+	unsigned long flags;
+	int value;
+
+	spin_lock_irqsave(&rtc_misc->lock, flags);
+	value = mtk_rtc_get_spare_register(RTC_FAC_RESET);
+	if (value == !enable) {
+		mtk_rtc_set_spare_register(RTC_FAC_RESET, enable);
+		value = mtk_rtc_get_spare_register(RTC_FAC_RESET);
+	} else if (enable) {
+		value = -EBUSY;
+	}
+	spin_unlock_irqrestore(&rtc_misc->lock, flags);
+
+	return value == enable;
+}
+
+static void begonia_check_boot(struct work_struct *work)
+{
+	if (READ_ONCE(boot_finish)) {
+		if (recovery_armed && !begonia_recovery_flag(false))
+			pr_err("could not clear boot recovery request\n");
+		pr_info("boot completed, timeout cancelled\n");
+		return;
+	}
+
+	if (time_after_eq(jiffies, boot_deadline)) {
+		pr_err("boot timed out, restarting into recovery\n");
+		kernel_restart("recovery");
+		return;
+	}
+	schedule_delayed_work(&boot_check, HZ);
+}
+
+static void begonia_arm_boot_check(void)
+{
+	if (!boot_timeout || READ_ONCE(boot_finish))
+		return;
+
+	boot_deadline = jiffies + boot_timeout * HZ;
+	recovery_armed = begonia_recovery_flag(true);
+	pr_info("boot timeout %u s, RTC recovery armed: %d\n",
+		boot_timeout, recovery_armed);
+	schedule_delayed_work(&boot_check, HZ);
+}
+#else
+static inline void begonia_arm_boot_check(void) { }
+#endif
+
 static int mt6358_misc_probe(struct platform_device *pdev)
 {
 	struct mt6397_chip *mt6358_chip = dev_get_drvdata(pdev->dev.parent);
@@ -1067,6 +1140,7 @@ static int mt6358_misc_probe(struct platform_device *pdev)
 	if (of_property_read_bool(pdev->dev.of_node, "dcxo-switch"))
 		dcxo_switch = 1;
 
+	begonia_arm_boot_check();
 	pr_notice("%s done\n", __func__);
 
 	return 0;

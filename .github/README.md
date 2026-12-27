@@ -110,3 +110,23 @@ requests recovery through the RTC and deliberately panics after about
 previous crash records. Save them first. The final diagnostic panic is
 expected. Inspect earlier messages and compare them with the previous
 attempt before attributing a failure to the new build.
+
+## Automatic recovery for Android test boots
+
+Append `begonia_boot_timeout=180` to the test boot image command line for
+the MT6785 vendor build. Without the argument the timeout is disabled.
+Values from 30 through 900 seconds are accepted. Allow extra time for
+the first Android boot.
+
+After the MT6358 misc driver probes, the guard requests recovery for
+the next reset if the RTC request field was free. It checks bootprof
+once per second. The Begonia vendor init.mt6785.rc writes 0 to
+/proc/bootprof when sys.boot_completed becomes 1. That cancels the
+timer and clears the guard's RTC request. A custom Android build must
+provide the same completion signal. A timeout requests a normal
+recovery reboot. It does not deliberately panic or guarantee a fresh
+pstore log.
+
+This cannot catch failures before RTC probe. A hard lockup can also
+stop the timer or shutdown, so keep the recovery key combination and
+a verified working boot backup available.

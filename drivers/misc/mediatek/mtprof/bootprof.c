@@ -231,7 +231,7 @@ static void mt_bootprof_switch(int on)
 			/* boot up complete */
 			enabled = 0;
 			timestamp_off = ts;
-			boot_finish = true;
+			WRITE_ONCE(boot_finish, true);
 			log_store_bootup();
 			bootup_finish();
 		}
