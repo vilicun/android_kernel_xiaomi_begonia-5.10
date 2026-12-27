@@ -93,3 +93,20 @@ The boot image header must keep its original kernel address (`0x40080000`).
 ## Credits and license
 
 GPL-2.0, like the Linux kernel. Based on Google's Android Common Kernel, the Nova Kernels MT6785 tree (4.14), and MediaTek and Xiaomi vendor sources. No proprietary blobs are included.
+
+## Capturing a stalled boot on MT6785
+
+A normal reset to OrangeFox can expose the previous exception's console.
+A RAM-only test with the GPU and display changes reached a diagnostic
+PID 1 at 14.6 seconds. Android startup is still unverified.
+
+For a temporary diagnostic image only, build the vendor configuration
+with `BEGONIA_RAM_ONLY_DIAG=1` on the Image.gz make command. Supply a
+standalone RAM-only initramfs and add `begonia_ram_only=1` to the boot
+arguments. Never enable this on an Android or recovery ramdisk that
+mounts writable storage. The diagnostic samples PID 1 four times,
+requests recovery through the RTC and deliberately panics after about
+50 seconds to trigger MediaTek's crash log capture. This can replace
+previous crash records. Save them first. The final diagnostic panic is
+expected. Inspect earlier messages and compare them with the previous
+attempt before attributing a failure to the new build.

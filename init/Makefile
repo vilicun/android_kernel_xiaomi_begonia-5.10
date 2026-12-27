@@ -35,3 +35,10 @@ include/generated/compile.h: FORCE
 	$(Q)$(CONFIG_SHELL) $(srctree)/scripts/mkcompile_h $@	\
 	"$(UTS_MACHINE)" "$(CONFIG_SMP)" "$(CONFIG_PREEMPT)"	\
 	"$(CONFIG_PREEMPT_RT)" $(CONFIG_CC_VERSION_TEXT) "$(LD)"
+
+ifeq ($(BEGONIA_RAM_ONLY_DIAG),1)
+ifeq ($(CONFIG_MACH_MT6785)$(CONFIG_MTK_RTC)$(CONFIG_MTK_AEE_IPANIC),yyy)
+CFLAGS_begonia_boot_diag.o += -I$(srctree)/drivers/misc/mediatek/include
+obj-y += begonia_boot_diag.o
+endif
+endif
