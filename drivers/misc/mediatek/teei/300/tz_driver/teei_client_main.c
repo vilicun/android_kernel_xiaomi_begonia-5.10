@@ -43,7 +43,6 @@
 #ifdef CONFIG_MTPROF
 #if KERNEL_VERSION(4, 19, 0) <= LINUX_VERSION_CODE
 #include <linux/bootprof.h>
-#define bootprof_log_boot(msg)	do { } while (0)
 #else
 #include "bootprof.h"
 #endif /* KERNEL_VERSION */
@@ -69,11 +68,7 @@
 
 #if (CONFIG_MICROTRUST_TZ_DRIVER_MTK_BOOTPROF && CONFIG_MTPROF)
 
-#if KERNEL_VERSION(4, 19, 0) <= LINUX_VERSION_CODE
-#define TEEI_BOOT_FOOTPRINT(str) bootprof_log_boot(str)
-#else
 #define TEEI_BOOT_FOOTPRINT(str) log_boot(str)
-#endif
 
 #else
 #define TEEI_BOOT_FOOTPRINT(str) IMSG_PRINTK("%s\n", str)
