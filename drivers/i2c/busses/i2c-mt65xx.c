@@ -777,6 +777,8 @@ static int mtk_i2c_calculate_speed(struct mtk_i2c *i2c, unsigned int clk_src,
 
 static int mtk_i2c_set_speed(struct mtk_i2c *i2c, unsigned int parent_clk)
 {
+	bool mt6785 = of_machine_is_compatible("mediatek,MT6785") &&
+		      of_device_is_compatible(i2c->dev->of_node, "mediatek,i2c");
 	unsigned int clk_src;
 	unsigned int step_cnt;
 	unsigned int sample_cnt;
@@ -786,6 +788,10 @@ static int mtk_i2c_set_speed(struct mtk_i2c *i2c, unsigned int parent_clk)
 	unsigned int clk_div;
 	unsigned int max_clk_div;
 	int ret;
+
+	/* The legacy HS master-code sequence is not supported here. */
+	if (mt6785 && i2c->speed_hz > I2C_MAX_FAST_MODE_PLUS_FREQ)
+		i2c->speed_hz = I2C_MAX_FAST_MODE_FREQ;
 
 	target_speed = i2c->speed_hz;
 	parent_clk /= i2c->clk_src_div;
@@ -843,7 +849,19 @@ static int mtk_i2c_set_speed(struct mtk_i2c *i2c, unsigned int parent_clk)
 		break;
 	}
 
-	i2c->ac_timing.inter_clk_div = clk_div - 1;
+	/*
+	 * The legacy MT6785 binding describes a programmable source
+	 * divider, not a fixed prescaler. Match the clock used above
+	 * for both the master code and the high-speed data phase.
+	 */
+	if (mt6785) {
+		if (clk_div > 8 / i2c->clk_src_div)
+			return -EINVAL;
+		clk_div *= i2c->clk_src_div;
+		i2c->ac_timing.inter_clk_div = (clk_div - 1) * 0x101;
+	} else {
+		i2c->ac_timing.inter_clk_div = clk_div - 1;
+	}
 
 	return 0;
 }
