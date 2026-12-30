@@ -1,11 +1,34 @@
 # Redmi Note 8 Pro (begonia, MT6785): Linux 5.10 bring-up
 
-**Status: experimental bring-up. The verified Stage39 flash stayed at the Redmi logo. Android boot remains unverified.**
+**Status: experimental bring-up. AOSP 16 boots with the Xiaomi vendor on Pox 4.14. Linux 5.10.276 still returns to recovery.**
 
 Base: Google `android13-5.10-lts` at 5.10.276, plus bring-up changes for the MediaTek MT6785 (Helio G90T).
 Goal: boot Android on a 5.10 kernel. This is a learning project, and help is very welcome.
 
 ## Verified boot progress
+
+### AOSP 16 vendor baseline
+
+The tested phone uses retrofit dynamic partitions with `androidboot.super_partition=system`.
+TWRP exposes logical `system` and `vendor` under `/dev/block/mapper`. The physical
+partition named `system` contains the logical partition metadata.
+
+The initial Xiaomi V12.5.15.0.RGGEUXM vendor test panicked in the Pox 4.14
+Wi-Fi write path at 13.5 seconds. The caller was `wlan_assistant` and the
+return address was `WIFI_write+0x6a0`. For bring-up, omit the stock
+`vendor/lib/modules` directory and its init module loads, along with
+`vendor/etc/init/init.wlan_drv.rc` and `vendor/etc/init/wlan_assistant.rc`.
+This leaves Wi-Fi unavailable. Use modules built for the running kernel
+before restoring those services.
+
+With the revised vendor and Pox 4.14.357, Android reported
+`sys.boot_completed=1` with Zygote, SurfaceFlinger, TEEI and Keymaster
+running. SELinux was permissive. The same system and vendor with the FCM 6
+5.10 kernel returned to TWRP twice in about a minute. Both pstore captures
+matched the earlier Pox panic byte for byte, so the 5.10 failure is still
+unidentified.
+
+### Earlier traces
 
 - A Stage34 trace confirms that Linux 5.10 starts, probes the UFS controller, and sees the SK hynix device. Its last recorded message is `clk: Disabling unused clocks`.
 - Recovery returned the Stage34 console after newer flashes. Progress into Android init and partition mounting on those builds remains unverified.
