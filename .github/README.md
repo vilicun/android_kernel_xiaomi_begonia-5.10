@@ -78,6 +78,15 @@ fragments after the Stage39 configuration and before building the image:
 The vendor fragment enables the MediaTek drivers used by Begonia. The Android
 fragment enables the framework and tracing options those drivers require.
 
+For the experimental Xiaomi stock-based vendor with kernel FCM level 6,
+apply this optional fragment last, before building `Image.gz`:
+
+    make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 begonia_fcm6.config
+
+This targets the Android 12 kernel requirements for Linux 5.10 under AOSP 16.
+It changes preemption, power management and security settings. The merged
+configuration passed the host VINTF check. Device boot remains unverified.
+
 Stage39 used Clang and LLD 23.1.5 and an external Begonia DTB appended to `Image.gz`. The commands above build the kernel payload before DTB appending and packaging. Use a Begonia kernel-only installer and preserve the existing boot ramdisk.
 The boot image header must keep its original kernel address (`0x40080000`).
 
