@@ -1,0 +1,12 @@
+--- a/system/core/rootdir/init.rc
++++ b/system/core/rootdir/init.rc
+@@ -81,6 +81,9 @@
+     # Run apexd-bootstrap so that APEXes that provide critical libraries
+     # become available. Note that this is executed as exec_start to ensure that
+     # the libraries are available to the processes started after this statement.
++    wait /dev/loop-control 10
++    restorecon /dev/loop-control
++    restorecon_recursive /dev/block
+     exec_start apexd-bootstrap
+     perform_apex_config
+ 

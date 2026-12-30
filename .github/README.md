@@ -26,7 +26,21 @@ With the revised vendor and Pox 4.14.357, Android reported
 running. SELinux was permissive. The same system and vendor with the FCM 6
 5.10 kernel returned to TWRP twice in about a minute. Both pstore captures
 matched the earlier Pox panic byte for byte, so the 5.10 failure is still
-unidentified.
+unidentified in those two captures.
+
+### AOSP 16 APEX bootstrap on 5.10
+
+A fresh enforcing 5.10 trace showed that `apexd` saw the generic `tmpfs`
+label on `/dev/loop-control`. Removing Xiaomi's legacy
+`/dev/loop-control(/.*)?` rule from the vendor file contexts alone still
+left the device mislabeled. Apply [the init patch](../scripts/begonia-apex-init.patch)
+from the AOSP tree root with `patch -p1 < /path/to/begonia-apex-init.patch`
+before rebuilding the system image. The installed file is
+`/system/etc/init/hw/init.rc`.
+
+After init waited for the control node and restored the platform labels,
+`apexd-bootstrap` exited with status 0 in 2.129 seconds. The next observed
+stall was in the Microtrust switch thread on CPU 7 during stage 1.
 
 ### Earlier traces
 
