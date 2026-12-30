@@ -1386,13 +1386,13 @@ static irqreturn_t smb1351_chg_stat_handler(int irq, void *dev_id)
 	power_supply_get_property(chip->usb_psy,
 			POWER_SUPPLY_PROP_VOLTAGE_NOW, &val);
 
-	pr_info(" %s read vbus : %d. otg_enable:%d. \n",
+	pr_info_ratelimited("%s: vbus=%d otg_enable=%d\n",
 			__func__, val.intval, chip->otg_enable);
 
 	if (val.intval < VBUS_PLUG_OUT_THRESHOLD) {
 		/*set smb_susp pin low*/
 		gpio_direction_output(chip->suspend_gpio, 0);
-	    pr_info("vbus is low, set suspend to 0,return. \n");
+		pr_info_ratelimited("low vbus, setting suspend to 0\n");
 		chip->shutdown_status = true;
 		mutex_unlock(&chip->irq_complete);
 		return IRQ_HANDLED;

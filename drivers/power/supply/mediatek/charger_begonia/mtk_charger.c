@@ -1082,7 +1082,7 @@ int charger_get_vbus(void)
 		return 0;
 	ret = charger_dev_get_vbus(pinfo->chg1_dev, &vchr);
 	if (ret < 0) {
-		chr_err("%s: get vbus failed: %d\n", __func__, ret);
+		chr_info("%s: get vbus failed: %d\n", __func__, ret);
 		return ret;
 	}
 
