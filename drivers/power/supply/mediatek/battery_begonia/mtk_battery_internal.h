@@ -954,6 +954,7 @@ extern void set_hw_ocv_unreliable(bool _flag_unreliable);
 extern void mtk_battery_init(struct platform_device *dev);
 extern void mtk_battery_last_init(struct platform_device *dev);
 extern void fg_bat_temp_int_internal(void);
+int mtk_battery_init_id_channel(struct device *dev);
 extern void fgauge_get_profile_id(void);
 extern void battery_update(struct battery_data *bat_data);
 extern void fg_custom_init_from_header(void);

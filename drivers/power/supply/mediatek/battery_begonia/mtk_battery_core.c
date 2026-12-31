@@ -360,51 +360,49 @@ bool __attribute__ ((weak)) mt_usb_is_device(void)
 /* custom setting */
 /* ============================================================ */
 
-struct iio_channel *channel;
 #ifdef MTK_GET_BATTERY_ID_BY_AUXADC
+static struct iio_channel *battery_id_channel;
+#endif
+
+int mtk_battery_init_id_channel(struct device *dev)
+{
+#ifdef MTK_GET_BATTERY_ID_BY_AUXADC
+	struct iio_channel *chan;
+
+	chan = devm_iio_channel_get(dev, "batteryID-channel");
+	if (IS_ERR(chan))
+		return dev_err_probe(dev, PTR_ERR(chan), "battery ID ADC unavailable\n");
+
+	battery_id_channel = chan;
+#endif
+	return 0;
+}
+
+#ifdef MTK_GET_BATTERY_ID_BY_AUXADC
+int battery_get_bat_resistance_id(void)
+{
+	int mv, ret;
+
+	if (!battery_id_channel)
+		return -ENODEV;
+
+	ret = iio_read_channel_processed(battery_id_channel, &mv);
+	return ret < 0 ? ret : mv;
+}
+
 void fgauge_get_profile_id(void)
 {
-	int id_volt = 0;
-	int id = 0;
-	int ret = 0;
-	int auxadc_voltage;
-	struct device_node *batterty_node;
-	struct platform_device *battery_dev;
+	int id_volt, id;
 
-	batterty_node = of_find_node_by_name(NULL, "battery");
-	if (!batterty_node)
-		bm_err("[%s] find battery node fail \n", __func__);
-	else
-		bm_err("[%s] find battery node success \n", __func__);
-
-	battery_dev = of_find_device_by_node(batterty_node);
-	if (!battery_dev)
-		bm_err("[%s] find battery dev fail \n", __func__);
-	else
-		bm_err("[%s] find battery dev success \n", __func__);
-
-	channel = iio_channel_get(&(battery_dev->dev), "batteryID-channel");
-	if (IS_ERR(channel)) {
-		ret = PTR_ERR(channel);
-		bm_err("[%s] iio channel not found %d\n",
-		__func__, ret);
-	} else {
-		bm_err("[%s] get channel success\n", __func__);
+	id_volt = battery_get_bat_resistance_id();
+	if (id_volt < 0) {
+		bm_err("[%s] battery ID read failed: %d\n", __func__, id_volt);
+		return;
 	}
 
-	if (channel)
-		ret = iio_read_channel_processed(channel,&auxadc_voltage);
-	else
-		bm_err("[%s] no channel to processed \n", __func__);
-
-	if (ret <= 0) {
-		bm_err("[%s] IIO channel read failed %d \n", __func__, ret);
-	} else {
-		bm_err("[%s] auxadc_voltage is %d\n", __func__, auxadc_voltage);
-		id_volt = auxadc_voltage * 1500 / 4096;
-		id_volt = id_volt * 1000;
-		bm_err("[%s] battery_id_voltage is %d\n", __func__, id_volt);
-	}
+	/* The IIO provider reports mV, profile thresholds are in uV. */
+	id_volt *= 1000;
+	bm_err("[%s] battery_id_voltage is %d\n", __func__, id_volt);
 
 	if ((sizeof(g_battery_id_voltage) /
 		sizeof(int)) != TOTAL_BATTERY_NUMBER) {
@@ -425,22 +423,6 @@ void fgauge_get_profile_id(void)
 	bm_debug("[%s]Battery id (%d)\n",
 		__func__,
 		gm.battery_id);
-}
-
-int battery_get_bat_resistance_id(void)
-{
-	int auxadc_voltage;
-	int id_volt;
-
-	if (channel) {
-		iio_read_channel_processed(channel, &auxadc_voltage);
-	} else {
-		bm_err("[%s] no channel to processed \n", __func__);
-	}
-
-	id_volt = auxadc_voltage * 1500 / 4096;
-
-	return id_volt;
 }
 
 #elif defined(MTK_GET_BATTERY_ID_BY_GPIO)

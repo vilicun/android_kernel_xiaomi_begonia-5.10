@@ -50,7 +50,7 @@
 #include <linux/err.h>	/* IS_ERR, PTR_ERR */
 #include <linux/reboot.h>	/*kernel_power_off*/
 #include <linux/proc_fs.h>
-#include <linux/of_fdt.h>	/*of_dt API*/
+#include <linux/of.h>
 #include <linux/of_platform.h>  /*of_find_node_by_name*/
 #include <linux/irq.h>
 #include <linux/irqdesc.h>	/*irq_to_desc*/
@@ -4107,18 +4107,21 @@ static int adc_cali_release(struct inode *inode, struct file *file)
 	return 0;
 }
 
-static unsigned long bat_node;
-
-static int fb_early_init_dt_get_chosen(
-	unsigned long node, const char *uname, int depth, void *data)
+static void battery_read_boot_value(const char *name, int *value)
 {
-	if (depth != 1 || (strcmp(uname, "chosen") != 0
-		&& strcmp(uname, "chosen@0") != 0))
-		return 0;
-	bat_node = node;
-	return 1;
-}
+	const char *data;
+	char buf[16];
+	int len;
 
+	data = of_get_property(of_chosen, name, &len);
+	if (!data || len <= 0 || len >= sizeof(buf))
+		return;
+
+	memcpy(buf, data, len);
+	buf[len] = '\0';
+	if (kstrtoint(buf, 10, value))
+		pr_warn("battery: invalid %s\n", name);
+}
 
 static const struct file_operations adc_cali_fops = {
 	.owner = THIS_MODULE,
@@ -4133,23 +4136,15 @@ static const struct file_operations adc_cali_fops = {
 
 /*************************************/
 static struct wakeup_source battery_lock;
-static int __init battery_probe(struct platform_device *dev)
+static int battery_probe(struct platform_device *dev)
 {
 	int ret_device_file = 0;
 	int ret;
 	struct class_device *class_dev = NULL;
-	const char *fg_swocv_v = NULL;
-	char fg_swocv_v_tmp[10];
-	int fg_swocv_v_len = 0;
-	const char *fg_swocv_i = NULL;
-	char fg_swocv_i_tmp[10];
-	int fg_swocv_i_len = 0;
-	const char *shutdown_time = NULL;
-	char shutdown_time_tmp[10];
-	int shutdown_time_len = 0;
-	const char *boot_voltage = NULL;
-	char boot_voltage_tmp[10];
-	int boot_voltage_len = 0;
+
+	ret = mtk_battery_init_id_channel(&dev->dev);
+	if (ret)
+		return ret;
 
 	wakeup_source_init(&battery_lock, "battery wakelock");
 	__pm_stay_awake(&battery_lock);
@@ -4228,75 +4223,10 @@ static int __init battery_probe(struct platform_device *dev)
 	ret_device_file = device_create_file(&(dev->dev),
 		&dev_attr_reset_aging_factor);
 
-	if (of_scan_flat_dt(fb_early_init_dt_get_chosen, NULL) > 0)
-		fg_swocv_v =
-		of_get_flat_dt_prop(
-			bat_node, "atag,fg_swocv_v",
-			&fg_swocv_v_len);
-	if (fg_swocv_v == NULL) {
-		bm_err(" fg_swocv_v == NULL len = %d\n", fg_swocv_v_len);
-	} else {
-		snprintf(fg_swocv_v_tmp, (fg_swocv_v_len + 1),
-			"%s", fg_swocv_v);
-		ret = kstrtoint(fg_swocv_v_tmp, 10, &gm.ptim_lk_v);
-		bm_err(" fg_swocv_v = %s len %d fg_swocv_v_tmp %s ptim_lk_v[%d]\n",
-			fg_swocv_v, fg_swocv_v_len,
-			fg_swocv_v_tmp, gm.ptim_lk_v);
-	}
-
-	if (of_scan_flat_dt(fb_early_init_dt_get_chosen, NULL) > 0)
-		fg_swocv_i = of_get_flat_dt_prop(
-		bat_node, "atag,fg_swocv_i", &fg_swocv_i_len);
-	if (fg_swocv_i == NULL) {
-		bm_err(" fg_swocv_i == NULL len = %d\n", fg_swocv_i_len);
-	} else {
-		snprintf(
-			fg_swocv_i_tmp, (fg_swocv_i_len + 1),
-			"%s", fg_swocv_i);
-		ret = kstrtoint(fg_swocv_i_tmp, 10, &gm.ptim_lk_i);
-
-		bm_err(" fg_swocv_i = %s len %d fg_swocv_i_tmp %s ptim_lk_i[%d]\n",
-			fg_swocv_i, fg_swocv_i_len,
-			fg_swocv_i_tmp, gm.ptim_lk_i);
-	}
-
-	if (of_scan_flat_dt(fb_early_init_dt_get_chosen, NULL) > 0)
-		shutdown_time =
-			of_get_flat_dt_prop(
-				bat_node,
-				"atag,shutdown_time",
-				&shutdown_time_len);
-	if (shutdown_time == NULL) {
-		bm_err(" shutdown_time == NULL len = %d\n", shutdown_time_len);
-	} else {
-		snprintf(shutdown_time_tmp,
-			(shutdown_time_len + 1),
-			"%s", shutdown_time);
-		ret = kstrtoint(shutdown_time_tmp, 10, &gm.pl_shutdown_time);
-
-		bm_err(" shutdown_time = %s len %d shutdown_time_tmp %s pl_shutdown_time[%d]\n",
-			shutdown_time, shutdown_time_len,
-			shutdown_time_tmp, gm.pl_shutdown_time);
-	}
-
-	if (of_scan_flat_dt(fb_early_init_dt_get_chosen, NULL) > 0)
-		boot_voltage =
-		of_get_flat_dt_prop(
-			bat_node, "atag,boot_voltage",
-			&boot_voltage_len);
-	if (boot_voltage == NULL) {
-		bm_err(" boot_voltage == NULL len = %d\n", boot_voltage_len);
-	} else {
-		snprintf(
-			boot_voltage_tmp, (boot_voltage_len + 1),
-			"%s", boot_voltage);
-		ret = kstrtoint(boot_voltage_tmp, 10, &gm.pl_bat_vol);
-
-		bm_err(
-			"boot_voltage=%s len %d boot_voltage_tmp %s pl_bat_vol[%d]\n",
-			boot_voltage, boot_voltage_len,
-			boot_voltage_tmp, gm.pl_bat_vol);
-	}
+	battery_read_boot_value("atag,fg_swocv_v", &gm.ptim_lk_v);
+	battery_read_boot_value("atag,fg_swocv_i", &gm.ptim_lk_i);
+	battery_read_boot_value("atag,shutdown_time", &gm.pl_shutdown_time);
+	battery_read_boot_value("atag,boot_voltage", &gm.pl_bat_vol);
 
 	gm.pbat_consumer = charger_manager_get_by_name(&(dev->dev), "charger");
 	if (gm.pbat_consumer != NULL) {
