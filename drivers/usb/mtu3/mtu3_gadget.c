@@ -10,6 +10,18 @@
 #include "mtu3.h"
 #include "mtu3_trace.h"
 
+#if IS_ENABLED(CONFIG_MTK_CHARGER_BEGONIA)
+#include <mt-plat/charger_type.h>
+
+/* Charger detection waits for the first gadget pullup, even across reconnects. */
+static bool usb_ready;
+
+bool is_usb_rdy(void)
+{
+	return READ_ONCE(usb_ready);
+}
+#endif
+
 void mtu3_req_complete(struct mtu3_ep *mep,
 		     struct usb_request *req, int status)
 __releases(mep->mtu->lock)
@@ -488,6 +500,10 @@ static int mtu3_gadget_pullup(struct usb_gadget *gadget, int is_on)
 		mtu3_dev_on_off(mtu, is_on);
 	}
 
+#if IS_ENABLED(CONFIG_MTK_CHARGER_BEGONIA)
+	if (is_on)
+		WRITE_ONCE(usb_ready, true);
+#endif
 	spin_unlock_irqrestore(&mtu->lock, flags);
 
 	return 0;
