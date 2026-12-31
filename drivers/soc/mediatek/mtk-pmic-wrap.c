@@ -2031,11 +2031,14 @@ struct regmap *pwrap_node_to_regmap(struct device_node *np)
 {
 	struct platform_device *pdev = of_find_device_by_node(np);
 	struct pmic_wrapper *wrp;
+	struct regmap *map;
 
 	if (!pdev)
 		return ERR_PTR(-ENODEV);
 	wrp = platform_get_drvdata(pdev);
-	return wrp ? wrp->regmap : ERR_PTR(-EPROBE_DEFER);
+	map = wrp ? wrp->regmap : NULL;
+	put_device(&pdev->dev);
+	return map ?: ERR_PTR(-EPROBE_DEFER);
 }
 EXPORT_SYMBOL_GPL(pwrap_node_to_regmap);
 

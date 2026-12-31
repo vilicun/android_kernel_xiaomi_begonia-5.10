@@ -213,58 +213,58 @@ postcore_initcall(mt_pwrap_init);
 #else
 
 static struct regmap *pmic_regmap;
-static spinlock_t   wrp_lock = __SPIN_LOCK_UNLOCKED(lock);
 
 s32 pwrap_read(u32 adr, u32 *rdata)
 {
-	int ret = 0;
-	unsigned long flags = 0;
+	struct regmap *map = smp_load_acquire(&pmic_regmap);
 
-	if (pmic_regmap) {
-		spin_lock_irqsave(&wrp_lock, flags);
-		ret = regmap_read(pmic_regmap, adr, rdata);
-		spin_unlock_irqrestore(&wrp_lock, flags);
-	} else
-		pr_notice("%s %d Error.\n", __func__, __LINE__);
-	return ret;
+	return map ? regmap_read(map, adr, rdata) : -EPROBE_DEFER;
 }
 EXPORT_SYMBOL(pwrap_read);
 
 s32 pwrap_write(u32 adr, u32 wdata)
 {
-	int ret = 0;
-	unsigned long flags = 0;
+	struct regmap *map = smp_load_acquire(&pmic_regmap);
 
-	if (pmic_regmap) {
-		spin_lock_irqsave(&wrp_lock, flags);
-		ret = regmap_write(pmic_regmap, adr, wdata);
-		spin_unlock_irqrestore(&wrp_lock, flags);
-	} else
-		pr_notice("%s %d Error.\n", __func__, __LINE__);
-	return ret;
+	return map ? regmap_write(map, adr, wdata) : -EPROBE_DEFER;
 }
 EXPORT_SYMBOL(pwrap_write);
 
-static int __init mt_pwrap_init(void)
+static int mt_pwrap_probe(struct platform_device *pdev)
 {
-	struct device_node *node, *pwrap_node;
+	struct device_node *node;
+	struct regmap *map;
 
-	pr_info("%s\n", __func__);
-	node = of_find_compatible_node(NULL, NULL, "mediatek,pwraph");
-	pwrap_node = of_parse_phandle(node, "mediatek,pwrap-regmap", 0);
-	if (pwrap_node) {
-		pmic_regmap = pwrap_node_to_regmap(pwrap_node);
-		if (IS_ERR(pmic_regmap)) {
-			pr_notice("%s %d Error.\n", __func__, __LINE__);
-			return PTR_ERR(pmic_regmap);
-		}
-	} else {
-		pr_notice("%s %d Error.\n", __func__, __LINE__);
+	node = of_parse_phandle(pdev->dev.of_node, "mediatek,pwrap-regmap", 0);
+	if (!node)
 		return -EINVAL;
-	}
+
+	map = pwrap_node_to_regmap(node);
+	of_node_put(node);
+	if (IS_ERR(map))
+		return PTR_ERR(map);
+	if (!map)
+		return -EPROBE_DEFER;
+
+	/* The regmap serializes transfers and may sleep. */
+	smp_store_release(&pmic_regmap, map);
 	return 0;
 }
-subsys_initcall(mt_pwrap_init);
+
+static const struct of_device_id mt_pwrap_of_match[] = {
+	{ .compatible = "mediatek,pwraph" },
+	{ }
+};
+
+static struct platform_driver mt_pwrap_driver = {
+	.probe = mt_pwrap_probe,
+	.driver = {
+		.name = "mt-pwrap-hal",
+		.of_match_table = mt_pwrap_of_match,
+		.suppress_bind_attrs = true,
+	},
+};
+builtin_platform_driver(mt_pwrap_driver);
 #endif
 
 MODULE_AUTHOR("Brian-py Chen, mediatek");
