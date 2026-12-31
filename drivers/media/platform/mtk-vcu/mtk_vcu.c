@@ -872,8 +872,8 @@ static int vcu_gce_cmd_flush(struct mtk_vcu *vcu,
 	}
 #endif
 
-	if (cl == NULL) {
-		pr_info("[VCU] %s gce thread is null id %d type %d\n",
+	if (IS_ERR_OR_NULL(cl)) {
+		pr_info("[VCU] %s gce thread unavailable id %d type %d\n",
 			__func__, core_id,
 			buff.cmdq_buff.codec_type);
 		return -EINVAL;
@@ -2134,6 +2134,7 @@ static int mtk_vcu_probe(struct platform_device *pdev)
 	struct device *dev;
 	struct resource *res;
 	int i, ret = 0;
+	int sec_idx;
 	unsigned int vcuid;
 
 	dev_dbg(&pdev->dev, "[VCU] initialization\n");
@@ -2312,9 +2313,11 @@ static int mtk_vcu_probe(struct platform_device *pdev)
 		vcu->clt_venc[i] =
 			cmdq_mbox_create(dev, i + vcu->gce_th_num[VCU_VDEC]);
 
-	vcu->clt_venc_sec[0] =
-		cmdq_mbox_create(dev,
-		vcu->gce_th_num[VCU_VDEC] + vcu->gce_th_num[VCU_VENC]);
+	/* Older DTs only describe the normal decoder and encoder channels. */
+	sec_idx = vcu->gce_th_num[VCU_VDEC] + vcu->gce_th_num[VCU_VENC];
+	if (of_count_phandle_with_args(dev->of_node, "mboxes",
+				       "#mbox-cells") > sec_idx)
+		vcu->clt_venc_sec[0] = cmdq_mbox_create(dev, sec_idx);
 
 	if (IS_ERR_OR_NULL(vcu->clt_vdec[0]))
 		goto err_device;
