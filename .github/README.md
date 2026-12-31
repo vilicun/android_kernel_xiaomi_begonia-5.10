@@ -1,6 +1,6 @@
 # Redmi Note 8 Pro (begonia, MT6785): Linux 5.10 bring-up
 
-**Status: experimental bring-up. AOSP 16 boots with the Xiaomi vendor on Pox 4.14. Linux 5.10.276 still returns to recovery.**
+**Status: experimental bring-up. AOSP 16 reaches the lock screen on Linux 5.10.276 with the Xiaomi vendor.**
 
 Base: Google `android13-5.10-lts` at 5.10.276, plus bring-up changes for the MediaTek MT6785 (Helio G90T).
 Goal: boot Android on a 5.10 kernel. This is a learning project, and help is very welcome.
@@ -57,14 +57,24 @@ until the ID ADC is ready. On the test phone it read 738–739 mV and the
 charger reported about 4.92 V on VBUS. The startup warning about an
 unbalanced MIVR interrupt enable is gone.
 
-### Remaining Android boot stall
+### From Microtrust to the lock screen
 
 The instrumented kernel entered the Microtrust stage 1 call
 (`0xffffffffb4000007`) after `apexd-bootstrap` completed. Five seconds
 later the TEE log ring still had zero size and producer counters. RCU
 subsequently reported a stall in `teei_switch_thr`. A separate CPU 0
 test and a test with both shared buffers below 2 GiB also stalled.
-The cause of the stall is still unknown.
+
+Keeping UART0 clocked during the Microtrust call resolved the stage 1 stall.
+The next blockers were vendor library access from SurfaceFlinger and a
+missing HIDL memory mapper. See [the vendor staging tool](../scripts/begonia-vndksp.py).
+The 32-bit Zygote then aborted on a futex wait with ENOSYS. Enabling
+`CONFIG_COMPAT_32BIT_TIME` restored these syscalls.
+
+On the test handset, the owner saw the Android 16 lock screen after this
+change. Recovery readback matched the locally packaged 5.10 boot image.
+Android USB was offline, so live kernel and boot-completion checks remain
+pending.
 
 ### Earlier traces
 
@@ -75,7 +85,8 @@ The cause of the stall is still unknown.
 
 - The captured MT6785 tree requests OTG while the appended tree requests peripheral mode. Gadget-only builds now skip the unused extcon and host resources for both trees. USB enumeration still needs a fresh device test.
 - The charger waits for the legacy `is_usb_rdy()` callback and logs a CDP timeout. VBUS readings alone do not verify sustained charging or USB data connectivity.
-- Display, touch, audio, GPU, modem, and Wi-Fi remain unverified on 5.10.
+- The lock screen rendered but did not respond to touch on the first boot.
+- Audio, GPU acceleration, modem, and Wi-Fi remain unverified on 5.10.
 
 ## Known issues / help wanted
 
