@@ -2112,8 +2112,10 @@ static const struct mtk_gate infra_clks[] __initconst = {
 		"pwm_sel", 19),
 	GATE_INFRA0(INFRACFG_AO_PWM_CG, "infra_pwm",
 		"pwm_sel", 21),
-	GATE_INFRA0(INFRACFG_AO_UART0_CG, "infra_uart0",
-		"uart_sel", 22),
+	/* MT6785 firmware needs UART0 during Microtrust startup. */
+	GATE_MTK_FLAGS(INFRACFG_AO_UART0_CG, "infra_uart0", "uart_sel",
+		       &infra0_cg_regs, 22, &mtk_clk_gate_ops_setclr,
+		       CLK_IS_CRITICAL),
 	GATE_INFRA0(INFRACFG_AO_UART1_CG, "infra_uart1",
 		"uart_sel", 23),
 	GATE_INFRA0(INFRACFG_AO_UART2_CG, "infra_uart2",
