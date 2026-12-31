@@ -277,7 +277,21 @@ static struct platform_driver mt6397_driver = {
 	.id_table = mt6397_id,
 };
 
-module_platform_driver(mt6397_driver);
+/* Register before device initcalls so the PMIC children are available
+ * when the PMIC wrapper populates its bus. Legacy MT6785 consumers look
+ * up supplies by name and otherwise receive dummy regulators.
+ */
+static int __init mt6397_init(void)
+{
+	return platform_driver_register(&mt6397_driver);
+}
+subsys_initcall(mt6397_init);
+
+static void __exit mt6397_exit(void)
+{
+	platform_driver_unregister(&mt6397_driver);
+}
+module_exit(mt6397_exit);
 
 MODULE_AUTHOR("Flora Fu, MediaTek");
 MODULE_DESCRIPTION("Driver for MediaTek MT6397 PMIC");
