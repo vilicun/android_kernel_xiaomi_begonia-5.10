@@ -73,8 +73,23 @@ The 32-bit Zygote then aborted on a futex wait with ENOSYS. Enabling
 
 On the test handset, the owner saw the Android 16 lock screen after this
 change. Recovery readback matched the locally packaged 5.10 boot image.
-Android USB was offline, so live kernel and boot-completion checks remain
-pending.
+After the USB fixes, ADB connected automatically on the same Android 16
+system and Xiaomi V12.5.15.0.RGGEUXM vendor. Live checks returned
+`uname -r = 5.10.276+`, `sys.boot_completed=1` and SELinux enforcing.
+Window policy showed the keyguard visible and unoccluded with the screen
+on. Gatekeeper, Keystore2 and TEEI were running. The boot guard canceled
+its recovery deadline at 49.44 seconds.
+
+### Android USB
+
+The bootloader supplies an OTG node with one USB 2.0 PHY and no speed
+limit. MTU3 now defaults to high speed on this configuration. The first
+gadget pullup releases the SMB1351 charger wait. The phone enumerated
+with `sys.usb.state=adb` without toggling USB debugging.
+
+The local AOSP userdebug GSI sets `persist.sys.usb.config=adb` and
+`ro.adb.secure=0`. Use a trusted USB host during bring-up. This GSI
+does not prompt to authorize a computer.
 
 ### CSOT NT36672A touchscreen
 
@@ -104,8 +119,7 @@ filename to your existing list and use the same firmware directory.
 
 ## What does not work, or is untested
 
-- The captured MT6785 tree requests OTG while the appended tree requests peripheral mode. Gadget-only builds now skip the unused extcon and host resources for both trees. USB enumeration still needs a fresh device test.
-- The charger waits for the legacy `is_usb_rdy()` callback and logs a CDP timeout. VBUS readings alone do not verify sustained charging or USB data connectivity.
+- USB host mode and sustained charging remain unverified.
 - Touch responds with the CSOT firmware. Responsiveness and app stability need testing.
 - Audio, GPU acceleration, modem, and Wi-Fi remain unverified on 5.10.
 
