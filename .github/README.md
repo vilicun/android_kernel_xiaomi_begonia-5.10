@@ -42,6 +42,30 @@ After init waited for the control node and restored the platform labels,
 `apexd-bootstrap` exited with status 0 in 2.129 seconds. The next observed
 stall was in the Microtrust switch thread on CPU 7 during stage 1.
 
+### MT6360 and battery bring-up on 5.10
+
+The live Begonia DT supplies a programmable I²C divider of 5. Buses 5
+and 9 request 3.4 MHz. The legacy MT6785 path currently limits those
+requests to 400 kHz while the high-speed sequence remains unimplemented.
+The Type-C controller on bus 5 now returns chip ID `0x3493`.
+
+The PMIC wrapper binds after its register map becomes available. The
+MT6360 interrupt controller uses a separate DT node without a compatible
+string. Once its IRQ domain is registered, the child drivers can probe
+with the default firmware dependency checks. The battery driver defers
+until the ID ADC is ready. On the test phone it read 738–739 mV and the
+charger reported about 4.92 V on VBUS. The startup warning about an
+unbalanced MIVR interrupt enable is gone.
+
+### Remaining Android boot stall
+
+The instrumented kernel entered the Microtrust stage 1 call
+(`0xffffffffb4000007`) after `apexd-bootstrap` completed. Five seconds
+later the TEE log ring still had zero size and producer counters. RCU
+subsequently reported a stall in `teei_switch_thr`. A separate CPU 0
+test and a test with both shared buffers below 2 GiB also stalled.
+The cause of the stall is still unknown.
+
 ### Earlier traces
 
 - A Stage34 trace confirms that Linux 5.10 starts, probes the UFS controller, and sees the SK hynix device. Its last recorded message is `clk: Disabling unused clocks`.
@@ -50,7 +74,8 @@ stall was in the Microtrust switch thread on CPU 7 during stage 1.
 ## What does not work, or is untested
 
 - The captured MT6785 tree requests OTG while the appended tree requests peripheral mode. Gadget-only builds now skip the unused extcon and host resources for both trees. USB enumeration still needs a fresh device test.
-- Display, touch, audio, GPU, modem, Wi-Fi, and charging remain unverified.
+- The charger waits for the legacy `is_usb_rdy()` callback and logs a CDP timeout. VBUS readings alone do not verify sustained charging or USB data connectivity.
+- Display, touch, audio, GPU, modem, and Wi-Fi remain unverified on 5.10.
 
 ## Known issues / help wanted
 
