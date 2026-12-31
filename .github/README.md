@@ -76,6 +76,27 @@ change. Recovery readback matched the locally packaged 5.10 boot image.
 Android USB was offline, so live kernel and boot-completion checks remain
 pending.
 
+### CSOT NT36672A touchscreen
+
+The controller needs `novatek_nt36672a_g7_fw01.bin` at boot. The test
+vendor lacks this file and the driver logged ENOENT. Embedding the
+firmware from the working Pox 4.14.357 kernel restored touch input on
+the test panel. The owner reported lag and app crashes on this build.
+
+For this panel only, start with the uncompressed arm64 `Image` from
+your local Pox backup. After generating the Begonia config and before
+building, run the following from the kernel source root with `O=out`.
+
+```sh
+python3 scripts/begonia-touch-fw.py /path/to/Pox/Image out/begonia/touchfw
+scripts/config --file out/.config --set-str EXTRA_FIRMWARE novatek_nt36672a_g7_fw01.bin --set-str EXTRA_FIRMWARE_DIR out/begonia/touchfw
+make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+```
+
+The extractor checks the firmware SHA-256 and rejects unknown versions.
+The binary stays local. If you already embed other firmware, add the
+filename to your existing list and use the same firmware directory.
+
 ### Earlier traces
 
 - A Stage34 trace confirms that Linux 5.10 starts, probes the UFS controller, and sees the SK hynix device. Its last recorded message is `clk: Disabling unused clocks`.
@@ -85,7 +106,7 @@ pending.
 
 - The captured MT6785 tree requests OTG while the appended tree requests peripheral mode. Gadget-only builds now skip the unused extcon and host resources for both trees. USB enumeration still needs a fresh device test.
 - The charger waits for the legacy `is_usb_rdy()` callback and logs a CDP timeout. VBUS readings alone do not verify sustained charging or USB data connectivity.
-- The lock screen rendered but did not respond to touch on the first boot.
+- Touch responds with the CSOT firmware. Responsiveness and app stability need testing.
 - Audio, GPU acceleration, modem, and Wi-Fi remain unverified on 5.10.
 
 ## Known issues / help wanted
