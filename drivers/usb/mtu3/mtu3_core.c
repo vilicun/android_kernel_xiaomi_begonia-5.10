@@ -778,6 +778,12 @@ static irqreturn_t mtu3_irq(int irq, void *data)
 
 static void mtu3_check_params(struct mtu3 *mtu)
 {
+	/* Begonia exposes only the USB 2.0 PHY in its vendor DT. */
+	if (mtu->max_speed == USB_SPEED_UNKNOWN &&
+	    of_device_is_compatible(mtu->dev->of_node, "mediatek,mt6785-mtu3") &&
+	    mtu->ssusb->num_phys == 1)
+		mtu->max_speed = USB_SPEED_HIGH;
+
 	/* check the max_speed parameter */
 	switch (mtu->max_speed) {
 	case USB_SPEED_FULL:
