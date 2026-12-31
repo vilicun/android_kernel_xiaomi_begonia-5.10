@@ -31,13 +31,6 @@
 #include <mt-plat/mtk_ccci_common.h>
 #include <linux/mfd/mt6358/core.h>
 
-/*
- * STUB: the 4.14 mt6358 MFD IRQ helpers are not in mainline's driver. PMIC
- * interrupt clients are not registered until that driver is ported.
- */
-#define mt6358_irq_get_virq(dev, intno)	(-ENODEV)
-#define mt6358_irq_get_name(dev, intno)	("unported")
-
 struct legacy_pmic_callback {
 	bool has_requested;
 	void (*callback)(void);
@@ -99,13 +92,17 @@ void pmic_enable_interrupt(enum PMIC_IRQ_ENUM intNo, unsigned int en, char *str)
 	int ret;
 	unsigned int irq;
 	const char *name;
-	struct legacy_pmic_callback *pmic_cb = &pmic_cbs[intNo];
+	struct legacy_pmic_callback *pmic_cb;
 	struct irq_desc *desc;
 
-	if (intNo == INT_ENUM_MAX) {
+	if ((unsigned int)intNo >= INT_ENUM_MAX || intNo >= ARRAY_SIZE(pmic_cbs)) {
 		pr_notice(PMICTAG "[%s] disable intNo=%d\n", __func__, intNo);
 		return;
-	} else if (pmic_cb->callback == NULL) {
+	}
+	if (!pmic_dev)
+		return;
+	pmic_cb = &pmic_cbs[intNo];
+	if (!pmic_cb->callback) {
 		pr_notice(PMICTAG "[%s] No callback at intNo=%d\n",
 			__func__, intNo);
 		return;
@@ -124,13 +121,16 @@ void pmic_enable_interrupt(enum PMIC_IRQ_ENUM intNo, unsigned int en, char *str)
 	if (en == 1) {
 		if (!(pmic_cb->has_requested)) {
 			ret = devm_request_threaded_irq(pmic_dev, irq, NULL,
-				legacy_pmic_int_handler, IRQF_TRIGGER_HIGH,
+				legacy_pmic_int_handler, IRQF_TRIGGER_NONE,
 				name, pmic_cb);
 			if (ret < 0)
 				pr_notice(PMICTAG "[%s] request %s irq fail\n",
 					  __func__, name);
-			else
+			else {
 				pmic_cb->has_requested = true;
+				dev_dbg(pmic_dev, "mapped %s hwirq %u to irq %u\n",
+					name, intNo, irq);
+			}
 		} else
 			enable_irq(irq);
 	} else if (en == 0 && pmic_cb->has_requested)
@@ -143,14 +143,15 @@ void pmic_enable_interrupt(enum PMIC_IRQ_ENUM intNo, unsigned int en, char *str)
 void pmic_register_interrupt_callback(enum PMIC_IRQ_ENUM intNo,
 		void (EINT_FUNC_PTR) (void))
 {
-	struct legacy_pmic_callback *pmic_cb = &pmic_cbs[intNo];
+	struct legacy_pmic_callback *pmic_cb;
 
-	if (intNo == INT_ENUM_MAX) {
+	if ((unsigned int)intNo >= INT_ENUM_MAX || intNo >= ARRAY_SIZE(pmic_cbs)) {
 		pr_info(PMICTAG "[%s] disable intNo=%d\n", __func__, intNo);
 		return;
 	}
 	pr_info("[%s] intNo=%d, callback=%pf\n",
 		__func__, intNo, EINT_FUNC_PTR);
+	pmic_cb = &pmic_cbs[intNo];
 	pmic_cb->callback = EINT_FUNC_PTR;
 }
 
