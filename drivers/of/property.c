@@ -1100,6 +1100,15 @@ static int of_link_to_phandle(struct device_node *con_np,
 			sup_np = NULL;
 		}
 
+		/*
+		 * A separately initialized interrupt controller can have
+		 * no compatible of its own. Do not turn its interrupt
+		 * consumers into dependents of an unrelated ancestor.
+		 */
+		if (sup_np && (sup_np->fwnode.flags & FWNODE_FLAG_INITIALIZED) &&
+		    of_property_read_bool(sup_np, "interrupt-controller"))
+			break;
+
 		if (of_find_property(sup_np, "compatible", NULL))
 			break;
 
