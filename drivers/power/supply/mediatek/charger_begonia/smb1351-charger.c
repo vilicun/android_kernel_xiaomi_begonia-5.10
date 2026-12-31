@@ -607,8 +607,7 @@ static int smb1351_read_reg(struct smb1351_charger *chip, int reg, u8 *val)
 		*val = ret;
 	}
 	pm_relax(chip->dev);
-	// pr_debug("Reading 0x%02x=0x%02x\n", reg, *val);
-	pr_info("Reading 0x%02x=0x%02x\n", reg, *val);
+	pr_debug("Reading 0x%02x=0x%02x\n", reg, *val);
 	return 0;
 }
 
@@ -2620,7 +2619,7 @@ static int smb1351_enable_chg_type_det(struct charger_device *chg_dev, bool en)
 	for (i = 0; i < max_wait_cnt; i++) {
 		if (is_usb_rdy())
 			break;
-		pr_info("%s: CDP block\n", __func__);
+		pr_debug("%s: CDP block\n", __func__);
 		if (!chip->tcpc_attach) {
 			pr_info("%s: plug out", __func__);
 			goto out;
