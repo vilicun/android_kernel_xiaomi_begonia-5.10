@@ -5290,6 +5290,7 @@ s32 cmdq_helper_mbox_register(struct device *dev)
 {
 	u32 i;
 	s32 chan_id;
+	int count;
 	struct cmdq_client *clt;
 
 #ifdef CMDQ_SECURE_PATH_SUPPORT
@@ -5306,8 +5307,12 @@ s32 cmdq_helper_mbox_register(struct device *dev)
 	CMDQ_LOG("sec thread index %u to %u\n", sec_thread[0], sec_thread[1]);
 #endif
 
-	/* for display we start from thread 0 */
-	for (i = 0; i < CMDQ_MAX_THREAD_COUNT; i++) {
+	/* Some threads belong to other clients, e.g. the VCU on MT6785. */
+	count = of_count_phandle_with_args(dev->of_node, "mboxes", "#mbox-cells");
+	if (count < 0)
+		return count;
+
+	for (i = 0; i < min_t(u32, count, ARRAY_SIZE(cmdq_clients)); i++) {
 		clt = cmdq_mbox_create(dev, i);
 		if (!clt || IS_ERR(clt)) {
 			CMDQ_LOG("register mbox stop:0x%p idx:%u\n", clt, i);
@@ -5324,8 +5329,9 @@ s32 cmdq_helper_mbox_register(struct device *dev)
 		chan_id = cmdq_mbox_chan_id(clt->chan);
 #endif
 
-		if (chan_id < 0 || cmdq_clients[chan_id]) {
-			CMDQ_ERR("channel and client duplicate:%d\n", chan_id);
+		if (chan_id < 0 || chan_id >= ARRAY_SIZE(cmdq_clients) ||
+		    cmdq_clients[chan_id]) {
+			CMDQ_ERR("invalid or duplicate channel:%d\n", chan_id);
 			cmdq_mbox_destroy(clt);
 			continue;
 		}
