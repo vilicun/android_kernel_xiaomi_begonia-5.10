@@ -499,6 +499,8 @@ static int pmic_ipi_reg_read(void *context,
 			     void *val_buf, size_t val_size)
 {
 	unsigned short reg = *(unsigned short *)reg_buf;
+	unsigned int val;
+	int ret;
 
 	if (reg_size != 2 || val_size != 2) {
 		pr_notice("%s: reg=0x%x, reg_size=%zu, val_size=%zu\n",
@@ -506,7 +508,11 @@ static int pmic_ipi_reg_read(void *context,
 		return -EINVAL;
 	}
 
-	return regmap_read(pmic_read_regmap, reg, val_buf);
+	ret = regmap_read(pmic_read_regmap, reg, &val);
+	if (!ret)
+		*(u16 *)val_buf = val;
+
+	return ret;
 }
 
 static int pmic_ipi_reg_update_bits(void *context, unsigned int reg,
