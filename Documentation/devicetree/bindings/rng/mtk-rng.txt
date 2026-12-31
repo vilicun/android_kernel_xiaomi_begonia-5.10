@@ -20,3 +20,14 @@ rng: rng@1020f000 {
 	clocks = <&infracfg CLK_INFRA_TRNG>;
 	clock-names = "rng";
 };
+
+Firmware interface on MT6785
+----------------------------
+
+Use "mediatek,mt67xx-rng" when the firmware implements the MediaTek
+SiP random number service. The firmware owns the registers and clocks.
+Only the compatible property is required for this interface.
+
+hwrng {
+	compatible = "mediatek,mt67xx-rng";
+};

@@ -438,6 +438,15 @@ config HW_RANDOM_CAVIUM
 
 	  If unsure, say Y.
 
+config HW_RANDOM_MT67XX
+	tristate "MediaTek MT67xx firmware random number generator"
+	depends on HW_RANDOM && ARM64 && ARCH_MEDIATEK
+	help
+	  Use the MediaTek firmware random number service on devices with
+	  a mediatek,mt67xx-rng node. This interface does not use MMIO.
+	  The firmware must implement the MediaTek SiP GET_RND call.
+	  The module is called mt67xx-rng.
+
 config HW_RANDOM_MTK
 	tristate "Mediatek Random Number Generator support"
 	depends on HW_RANDOM
