@@ -6,6 +6,7 @@
 #include <linux/clk.h>
 #include <linux/interrupt.h>
 #include <linux/io.h>
+#include <linux/iopoll.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/of_device.h>
@@ -1153,6 +1154,14 @@ static int pwrap_wait_for_state(struct pmic_wrapper *wrp,
 {
 	unsigned long timeout;
 
+	/* The MT6359 regmap runs with local interrupts disabled. */
+	if (wrp->slave->type == PMIC_MT6359) {
+		bool ready;
+
+		return read_poll_timeout_atomic(fp, ready, ready, 0, 10000,
+						false, wrp);
+	}
+
 	timeout = jiffies + usecs_to_jiffies(10000);
 
 	do {
@@ -1766,6 +1775,17 @@ static const struct regmap_config pwrap_regmap_config16 = {
 	.max_register = 0xffff,
 };
 
+static const struct regmap_config pwrap_mt6359_regmap = {
+	/* The PMIC IPI bus holds its spinlock across nested reads. */
+	.fast_io = true,
+	.reg_bits = 16,
+	.val_bits = 16,
+	.reg_stride = 2,
+	.reg_read = pwrap_regmap_read,
+	.reg_write = pwrap_regmap_write,
+	.max_register = 0xffff,
+};
+
 static const struct regmap_config pwrap_regmap_config32 = {
 	.reg_bits = 32,
 	.val_bits = 32,
@@ -1815,7 +1835,7 @@ static const struct pwrap_slv_type pmic_mt6358 = {
 static const struct pwrap_slv_type pmic_mt6359 = {
 	.dew_regs = mt6359_regs,
 	.type = PMIC_MT6359,
-	.regmap = &pwrap_regmap_config16,
+	.regmap = &pwrap_mt6359_regmap,
 	.caps = PWRAP_SLV_CAP_DUALIO,
 	.pwrap_read = pwrap_read16,
 	.pwrap_write = pwrap_write16,
