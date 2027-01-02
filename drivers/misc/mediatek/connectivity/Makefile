@@ -176,3 +176,19 @@ else
 default:
 	$(MAKE) -C $(KERNELDIR) M=$(PWD) modules
 endif
+
+ifeq ($(CONFIG_MTK_COMBO_CHIP_CONSYS_6785),y)
+ifneq ($(wildcard $(srctree)/$(src)/common/Makefile),)
+export CONFIG_WLAN_DRV_BUILD_IN=y
+export CONFIG_MTK_COMBO_WIFI_HIF=axi
+export MTK_COMBO_CHIP=CONNAC
+export WLAN_CHIP_ID=6785
+export MTK_ANDROID_WMT=y
+export MTK_ANDROID_EMI=y
+export WIFI_IP_SET=2
+export WIFI_ECO_VER=1
+export ADAPTOR_OPTS=CONNAC
+subdir-ccflags-y += -DMTK_WCN_REMOVE_KERNEL_MODULE -DMTK_WCN_BUILT_IN_DRIVER
+obj-y += common/ wlan/adaptor/ wlan/core/gen4m/
+endif
+endif

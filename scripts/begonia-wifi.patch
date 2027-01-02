@@ -1,0 +1,353 @@
+--- a/common/Makefile
++++ b/common/Makefile
+@@ -86 +86 @@
+-ccflags-y += -Werror
++ccflags-y += -Wno-error
+@@ -152,4 +152,4 @@
+-ccflags-y += -I$(src)/common_main/linux/include
+-ccflags-y += -I$(src)/common_detect/drv_init/inc
+-ccflags-y += -I$(src)/common_detect
+-ccflags-y += -I$(src)/debug_utility
++ccflags-y += -I$(srctree)/$(src)/common_main/linux/include
++ccflags-y += -I$(srctree)/$(src)/common_detect/drv_init/inc
++ccflags-y += -I$(srctree)/$(src)/common_detect
++ccflags-y += -I$(srctree)/$(src)/debug_utility
+@@ -174,5 +174,5 @@
+-ccflags-y += -I$(src)/common_main/linux/include
+-ccflags-y += -I$(src)/common_main/linux/pri/include
+-ccflags-y += -I$(src)/common_main/platform/include
+-ccflags-y += -I$(src)/common_main/core/include
+-ccflags-y += -I$(src)/common_main/include
++ccflags-y += -I$(srctree)/$(src)/common_main/linux/include
++ccflags-y += -I$(srctree)/$(src)/common_main/linux/pri/include
++ccflags-y += -I$(srctree)/$(src)/common_main/platform/include
++ccflags-y += -I$(srctree)/$(src)/common_main/core/include
++ccflags-y += -I$(srctree)/$(src)/common_main/include
+--- a/common/common_main/linux/stp_sdio.c
++++ b/common/common_main/linux/stp_sdio.c
+@@ -187,3 +187,3 @@
+-static const struct file_operations stp_sdio_rxdbg_fops = {
+-	.read = stp_sdio_rxdbg_read,
+-	.write = stp_sdio_rxdbg_write,
++static const struct proc_ops stp_sdio_rxdbg_fops = {
++	.proc_read = stp_sdio_rxdbg_read,
++	.proc_write = stp_sdio_rxdbg_write,
+@@ -200,3 +200,3 @@
+-static const struct file_operations stp_sdio_own_fops = {
+-	.read = stp_sdio_own_read,
+-	.write = stp_sdio_own_write,
++static const struct proc_ops stp_sdio_own_fops = {
++	.proc_read = stp_sdio_own_read,
++	.proc_write = stp_sdio_own_write,
+@@ -214,3 +214,3 @@
+-static const struct file_operations stp_sdio_txdbg_fops = {
+-	.read = stp_sdio_txdbg_read,
+-	.write = stp_sdio_txdbg_write,
++static const struct proc_ops stp_sdio_txdbg_fops = {
++	.proc_read = stp_sdio_txdbg_read,
++	.proc_write = stp_sdio_txdbg_write,
+--- a/common/common_main/linux/stp_uart.c
++++ b/common/common_main/linux/stp_uart.c
+@@ -596 +596 @@
+-				 unsigned char __user *buf, size_t nr)
++				 unsigned char *buf, size_t nr, void **cookie, unsigned long offset)
+--- a/common/common_main/linux/wmt_dbg.c
++++ b/common/common_main/linux/wmt_dbg.c
+@@ -1581,4 +1581,3 @@
+-	static const struct file_operations wmt_dbg_fops = {
+-		.owner = THIS_MODULE,
+-		.read = wmt_dbg_read,
+-		.write = wmt_dbg_write,
++	static const struct proc_ops wmt_dbg_fops = {
++		.proc_read = wmt_dbg_read,
++		.proc_write = wmt_dbg_write,
+--- a/common/common_main/linux/wmt_proc_dbg.c
++++ b/common/common_main/linux/wmt_proc_dbg.c
+@@ -147,4 +147,3 @@
+-	static const struct file_operations wmt_dump_info_fops = {
+-		.owner = THIS_MODULE,
+-		.read = wmt_dev_proc_for_dump_info_read,
+-		.write = wmt_dev_proc_for_dump_info_write,
++	static const struct proc_ops wmt_dump_info_fops = {
++		.proc_read = wmt_dev_proc_for_dump_info_read,
++		.proc_write = wmt_dev_proc_for_dump_info_write,
+@@ -242,4 +241,3 @@
+-	static const struct file_operations wmt_aee_fops = {
+-		.owner = THIS_MODULE,
+-		.read = wmt_dev_proc_for_aee_read,
+-		.write = wmt_dev_proc_for_aee_write,
++	static const struct proc_ops wmt_aee_fops = {
++		.proc_read = wmt_dev_proc_for_aee_read,
++		.proc_write = wmt_dev_proc_for_aee_write,
+--- a/common/common_main/linux/wmt_user_proc.c
++++ b/common/common_main/linux/wmt_user_proc.c
+@@ -172,3 +172,2 @@
+-	static const struct file_operations wmt_user_proc_fops = {
+-		.owner = THIS_MODULE,
+-		.write = wmt_user_proc_write,
++	static const struct proc_ops wmt_user_proc_fops = {
++		.proc_write = wmt_user_proc_write,
+--- a/common/common_main/platform/mt6785.c
++++ b/common/common_main/platform/mt6785.c
+@@ -435,9 +435,9 @@
+-	reg_VCN18 = regulator_get(&pdev->dev, "vcn18");
+-	if (!reg_VCN18)
+-		WMT_PLAT_PR_ERR("Regulator_get VCN_1V8 fail\n");
+-	reg_VCN33_1 = regulator_get(&pdev->dev, "vcn33_1_wifi");
+-	if (!reg_VCN33_1)
+-		WMT_PLAT_PR_ERR("Regulator_get VCN33_1 fail\n");
+-	reg_VCN33_2 = regulator_get(&pdev->dev, "vcn33_2_wifi");
+-	if (!reg_VCN33_2)
+-		WMT_PLAT_PR_ERR("Regulator_get VCN33_2 fail\n");
++	reg_VCN18 = devm_regulator_get(&pdev->dev, "vcn18");
++	if (IS_ERR(reg_VCN18))
++		return PTR_ERR(reg_VCN18);
++	reg_VCN33_1 = devm_regulator_get(&pdev->dev, "vcn33_1_wifi");
++	if (IS_ERR(reg_VCN33_1))
++		return PTR_ERR(reg_VCN33_1);
++	reg_VCN33_2 = devm_regulator_get(&pdev->dev, "vcn33_2_wifi");
++	if (IS_ERR(reg_VCN33_2))
++		return PTR_ERR(reg_VCN33_2);
+--- a/common/common_main/platform/mtk_wcn_consys_hw.c
++++ b/common/common_main/platform/mtk_wcn_consys_hw.c
+@@ -55,0 +56 @@
++#ifndef MTK_WCN_BUILT_IN_DRIVER
+@@ -56,0 +58 @@
++#endif
+@@ -312 +314,2 @@
+-	wmt_allocate_connsys_emi(pdev);
++	if (wmt_allocate_connsys_emi(pdev) || !gConEmiPhyBase || gConEmiSize < SZ_4M)
++		return -ENODEV;
+@@ -341 +344,3 @@
+-		pConnsysEmiStart = ioremap_nocache(gConEmiPhyBase, gConEmiSize);
++		pConnsysEmiStart = ioremap(gConEmiPhyBase, gConEmiSize);
++		if (!pConnsysEmiStart)
++			return -ENOMEM;
+@@ -373,2 +378,5 @@
+-	if (wmt_consys_ic_ops->consys_ic_pmic_get_from_dts)
+-		wmt_consys_ic_ops->consys_ic_pmic_get_from_dts(pdev);
++	if (wmt_consys_ic_ops->consys_ic_pmic_get_from_dts) {
++		iRet = wmt_consys_ic_ops->consys_ic_pmic_get_from_dts(pdev);
++		if (iRet)
++			return iRet;
++	}
+--- a/wlan/core/gen4m/Makefile
++++ b/wlan/core/gen4m/Makefile
+@@ -254 +254 @@
+-ifneq ($(filter MTK_WCN_REMOVE_KERNEL_MODULE,$(KBUILD_SUBDIR_CCFLAGS)),)
++ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
+@@ -367,2 +367,2 @@
+-ccflags-y += -I$(src)/os -I$(src)/os/$(os)/include
+-ccflags-y += -I$(src)/include -I$(src)/include/nic -I$(src)/include/mgmt -I$(src)/include/chips
++ccflags-y += -I$(srctree)/$(src)/os -I$(srctree)/$(src)/os/$(os)/include
++ccflags-y += -I$(srctree)/$(src)/include -I$(srctree)/$(src)/include/nic -I$(srctree)/$(src)/include/mgmt -I$(srctree)/$(src)/include/chips
+@@ -370 +370 @@
+-ccflags-y += -I$(src)/include/dvt
++ccflags-y += -I$(srctree)/$(src)/include/dvt
+@@ -395 +395 @@
+-ccflags-y += -I$(src)/os/$(os)/hif/sdio/include
++ccflags-y += -I$(srctree)/$(src)/os/$(os)/hif/sdio/include
+@@ -397,2 +397,2 @@
+-ccflags-y += -I$(src)/os/$(os)/hif/common/include
+-ccflags-y += -I$(src)/os/$(os)/hif/pcie/include
++ccflags-y += -I$(srctree)/$(src)/os/$(os)/hif/common/include
++ccflags-y += -I$(srctree)/$(src)/os/$(os)/hif/pcie/include
+@@ -400 +400 @@
+-ccflags-y += -I$(src)/include/chips/coda/soc3_0
++ccflags-y += -I$(srctree)/$(src)/include/chips/coda/soc3_0
+@@ -403,2 +403,2 @@
+-ccflags-y += -I$(src)/os/$(os)/hif/common/include
+-ccflags-y += -I$(src)/os/$(os)/hif/axi/include
++ccflags-y += -I$(srctree)/$(src)/os/$(os)/hif/common/include
++ccflags-y += -I$(srctree)/$(src)/os/$(os)/hif/axi/include
+@@ -406 +406 @@
+-ccflags-y += -I$(src)/os/$(os)/hif/usb/include
++ccflags-y += -I$(srctree)/$(src)/os/$(os)/hif/usb/include
+@@ -408 +408 @@
+-ccflags-y += -I$(src)/test -I$(src)/test/lib/include -I$(src)/test/testcases -I$(src)/test/lib/hif
++ccflags-y += -I$(srctree)/$(src)/test -I$(srctree)/$(src)/test/lib/include -I$(srctree)/$(src)/test/testcases -I$(srctree)/$(src)/test/lib/hif
+@@ -410 +410 @@
+-ccflags-y += -I$(src)/os/$(os)/hif/none/include
++ccflags-y += -I$(srctree)/$(src)/os/$(os)/hif/none/include
+@@ -711,4 +711,4 @@
+-ccflags-y += -I$(src)/$(SERVICE_DIR)include
+-ccflags-y += -I$(src)/$(SERVICE_DIR)service/include
+-ccflags-y += -I$(src)/$(SERVICE_DIR)glue/osal/include
+-ccflags-y += -I$(src)/$(SERVICE_DIR)glue/hal/include
++ccflags-y += -I$(srctree)/$(src)/$(SERVICE_DIR)include
++ccflags-y += -I$(srctree)/$(src)/$(SERVICE_DIR)service/include
++ccflags-y += -I$(srctree)/$(src)/$(SERVICE_DIR)glue/osal/include
++ccflags-y += -I$(srctree)/$(src)/$(SERVICE_DIR)glue/hal/include
+--- a/wlan/core/gen4m/os/linux/gl_init.c
++++ b/wlan/core/gen4m/os/linux/gl_init.c
+@@ -401,0 +402,11 @@
++static void mtk_cfg80211_update_mgmt(struct wiphy *wiphy, struct wireless_dev *wdev,
++			struct mgmt_frame_regs *regs)
++{
++	static const u16 types[] = { MAC_FRAME_PROBE_REQ, MAC_FRAME_ACTION };
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(types); i++)
++		mtk_cfg80211_mgmt_frame_register(wiphy, wdev, types[i],
++			!!(regs->interface_stypes & BIT(types[i] >> 4)));
++}
++
+@@ -438 +449 @@
+-	.mgmt_frame_register = mtk_cfg80211_mgmt_frame_register,
++	.update_mgmt_frame_registrations = mtk_cfg80211_update_mgmt,
+@@ -457,0 +469,11 @@
++static void mtk_cfg_update_mgmt(struct wiphy *wiphy, struct wireless_dev *wdev,
++			struct mgmt_frame_regs *regs)
++{
++	static const u16 types[] = { MAC_FRAME_PROBE_REQ, MAC_FRAME_ACTION, MAC_FRAME_AUTH, MAC_FRAME_ASSOC_REQ };
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(types); i++)
++		mtk_cfg_mgmt_frame_register(wiphy, wdev, types[i],
++			!!(regs->interface_stypes & BIT(types[i] >> 4)));
++}
++
+@@ -505 +527 @@
+-	.mgmt_frame_register = mtk_cfg_mgmt_frame_register,
++	.update_mgmt_frame_registrations = mtk_cfg_update_mgmt,
+--- a/wlan/core/gen4m/os/linux/gl_kal.c
++++ b/wlan/core/gen4m/os/linux/gl_kal.c
+@@ -6645,2 +6645,2 @@
+-const struct file_operations rMetProcFops = {
+-	.write = kalMetWriteProcfs
++const struct proc_ops rMetProcFops = {
++	.proc_write = kalMetWriteProcfs
+@@ -6649,2 +6649,2 @@
+-const struct file_operations rMetProcCtrlFops = {
+-	.write = kalMetCtrlWriteProcfs
++const struct proc_ops rMetProcCtrlFops = {
++	.proc_write = kalMetCtrlWriteProcfs
+@@ -6653,2 +6653,2 @@
+-const struct file_operations rMetProcPortFops = {
+-	.write = kalMetPortWriteProcfs
++const struct proc_ops rMetProcPortFops = {
++	.proc_write = kalMetPortWriteProcfs
+--- a/wlan/core/gen4m/os/linux/gl_p2p.c
++++ b/wlan/core/gen4m/os/linux/gl_p2p.c
+@@ -131,0 +132,11 @@
++static void mtk_p2p_cfg80211_update_mgmt(struct wiphy *wiphy, struct wireless_dev *wdev,
++			struct mgmt_frame_regs *regs)
++{
++	static const u16 types[] = { MAC_FRAME_PROBE_REQ, MAC_FRAME_ACTION, MAC_FRAME_AUTH, MAC_FRAME_ASSOC_REQ };
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(types); i++)
++		mtk_p2p_cfg80211_mgmt_frame_register(wiphy, wdev, types[i],
++			!!(regs->interface_stypes & BIT(types[i] >> 4)));
++}
++
+@@ -157 +168 @@
+-	.mgmt_frame_register = mtk_p2p_cfg80211_mgmt_frame_register,
++	.update_mgmt_frame_registrations = mtk_p2p_cfg80211_update_mgmt,
+--- a/wlan/core/gen4m/os/linux/gl_proc.c
++++ b/wlan/core/gen4m/os/linux/gl_proc.c
+@@ -598,4 +598,3 @@
+-static const struct file_operations dbglevel_ops = {
+-	.owner = THIS_MODULE,
+-	.read = procDbgLevelRead,
+-	.write = procDbgLevelWrite,
++static const struct proc_ops dbglevel_ops = {
++	.proc_read = procDbgLevelRead,
++	.proc_write = procDbgLevelWrite,
+@@ -607,6 +606,5 @@
+-static const struct file_operations efusedump_ops = {
+-	.owner = THIS_MODULE,
+-	.open = procEfuseDumpOpen,
+-	.read = seq_read,
+-	.llseek = seq_lseek,
+-	.release = seq_release,
++static const struct proc_ops efusedump_ops = {
++	.proc_open = procEfuseDumpOpen,
++	.proc_read = seq_read,
++	.proc_lseek = seq_lseek,
++	.proc_release = seq_release,
+@@ -615,4 +613,3 @@
+-static const struct file_operations drivercmd_ops = {
+-	.owner = THIS_MODULE,
+-	.read = procDriverCmdRead,
+-	.write = procDriverCmdWrite,
++static const struct proc_ops drivercmd_ops = {
++	.proc_read = procDriverCmdRead,
++	.proc_write = procDriverCmdWrite,
+@@ -621,4 +618,3 @@
+-static const struct file_operations cfg_ops = {
+-	.owner = THIS_MODULE,
+-	.read = procCfgRead,
+-	.write = procCfgWrite,
++static const struct proc_ops cfg_ops = {
++	.proc_read = procCfgRead,
++	.proc_write = procCfgWrite,
+@@ -760,4 +756,3 @@
+-static const struct file_operations mcr_ops = {
+-	.owner = THIS_MODULE,
+-	.read = procMCRRead,
+-	.write = procMCRWrite,
++static const struct proc_ops mcr_ops = {
++	.proc_read = procMCRRead,
++	.proc_write = procMCRWrite,
+@@ -835,3 +830,2 @@
+-static const struct file_operations proc_set_cam_ops = {
+-	.owner = THIS_MODULE,
+-	.write = procSetCamCfgWrite,
++static const struct proc_ops proc_set_cam_ops = {
++	.proc_write = procSetCamCfgWrite,
+@@ -969,4 +963,3 @@
+-static const struct file_operations proc_pkt_delay_dbg_ops = {
+-	.owner = THIS_MODULE,
+-	.read = procPktDelayDbgCfgRead,
+-	.write = procPktDelayDbgCfgWrite,
++static const struct proc_ops proc_pkt_delay_dbg_ops = {
++	.proc_read = procPktDelayDbgCfgRead,
++	.proc_write = procPktDelayDbgCfgWrite,
+@@ -1041,4 +1034,3 @@
+-static const struct file_operations roam_ops = {
+-	.owner = THIS_MODULE,
+-	.read = procRoamRead,
+-	.write = procRoamWrite,
++static const struct proc_ops roam_ops = {
++	.proc_read = procRoamRead,
++	.proc_write = procRoamWrite,
+@@ -1104,4 +1096,3 @@
+-static const struct file_operations country_ops = {
+-	.owner = THIS_MODULE,
+-	.read = procCountryRead,
+-	.write = procCountryWrite,
++static const struct proc_ops country_ops = {
++	.proc_read = procCountryRead,
++	.proc_write = procCountryWrite,
+@@ -1193,4 +1184,3 @@
+-static const struct file_operations auto_perf_ops = {
+-	.owner = THIS_MODULE,
+-	.read = procAutoPerfCfgRead,
+-	.write = procAutoPerfCfgWrite,
++static const struct proc_ops auto_perf_ops = {
++	.proc_read = procAutoPerfCfgRead,
++	.proc_write = procAutoPerfCfgWrite,
+@@ -1263,4 +1253,3 @@
+-static const struct file_operations cal_result_ops = {
+-	.owner = THIS_MODULE,
+-	.read = procCalResultRead,
+-	.write = procCalResultWrite,
++static const struct proc_ops cal_result_ops = {
++	.proc_read = procCalResultRead,
++	.proc_write = procCalResultWrite,
+@@ -1807,4 +1796,3 @@
+-static const struct file_operations fwcfg_ops = {
+-	.owner = THIS_MODULE,
+-	.read = cfgRead,
+-	.write = cfgWrite,
++static const struct proc_ops fwcfg_ops = {
++	.proc_read = cfgRead,
++	.proc_write = cfgWrite,
+--- a/wlan/core/gen4m/os/linux/hif/common/kal_pdma.c
++++ b/wlan/core/gen4m/os/linux/hif/common/kal_pdma.c
+@@ -742,2 +742,2 @@
+-static int kalAmsduTxDCmp(void *prPriv, struct list_head *prList1,
+-			  struct list_head *prList2)
++static int kalAmsduTxDCmp(void *prPriv, const struct list_head *prList1,
++			  const struct list_head *prList2)

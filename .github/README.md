@@ -91,6 +91,29 @@ The local AOSP userdebug GSI sets `persist.sys.usb.config=adb` and
 `ro.adb.secure=0`. Use a trusted USB host during bring-up. This GSI
 does not prompt to authorize a computer.
 
+### MediaTek Gen4m Wi-Fi
+
+The MT6785 connectivity stack (WMT plus the Gen4m WLAN driver with the AXI
+HIF) is built in-tree from the verified MediaTek vendor sources. The
+staging inputs stay reproducible through
+[the Wi-Fi staging tool](../scripts/begonia-wifi.py) and its pinned patch;
+the resulting driver sources are committed. The kernel uses the firmware
+already present in the phone's `/vendor/firmware`; no blobs are added to
+this repository.
+
+The platform driver binds `18000000.wifi` and registers WMT callbacks
+before the Wi-Fi HAL starts. In `glBusSetIrq()`, wake-on-WLAN calls
+`enable_irq_wake()` on the shared `MT_SYSIRQ` interrupt, which does not
+support wakeup on this platform. That error used to abort `wlanProbe()`
+after `request_irq()`, leaking one `wlan%d` interrupt per attempt and
+failing every Wi-Fi start. Treating the wake request as optional lets
+`wlanProbe()` complete. After the fix, `wlan0`, `wlan1`, `p2p0` and `ap0`
+appear and `cmd wifi start-scan` returns 2.4 GHz and 5 GHz scan results.
+Association and throughput are not yet tested.
+
+For bring-up logs, enable `CONFIG_DYNAMIC_DEBUG` and pass
+`dyndbg="file *gen4m* +p"`; the driver logs through `pr_debug`.
+
 ### CSOT NT36672A touchscreen
 
 The controller needs `novatek_nt36672a_g7_fw01.bin` at boot. The test
@@ -121,7 +144,7 @@ filename to your existing list and use the same firmware directory.
 
 - USB host mode and sustained charging remain unverified.
 - Touch responds with the CSOT firmware. Responsiveness and app stability need testing.
-- Audio, GPU acceleration, modem, and Wi-Fi remain unverified on 5.10.
+- Audio, GPU acceleration, and modem remain unverified on 5.10. Wi-Fi scans work; association and throughput remain untested.
 
 ## Known issues / help wanted
 
